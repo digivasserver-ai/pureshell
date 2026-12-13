@@ -37,7 +37,11 @@ class MainActivity : Activity(), TerminalView.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT), Context.RECEIVER_EXPORTED)
+            // NOT_EXPORTED (2026-12-13): was EXPORTED with no permission guard, so any
+            // app could type into this terminal via broadcast. No internal sender uses
+            // this receiver; keep it same-app only. API<33 branch below cannot express
+            // the flag and remains exported-by-default on those old APIs (device is 37).
+            registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT), Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT))
