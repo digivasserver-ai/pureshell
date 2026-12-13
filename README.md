@@ -27,7 +27,7 @@ Apache License 2.0 (see `LICENSE`). No GPL userland is bundled in the current bu
 
 Checkable at tag `v1.2.0-rc1` in both repositories:
 
-- this repo (`digivasserver-ai/pureshell`): `2716398`
+- this repo (`digivasserver-ai/pureshell`): `0bbca94`
 - lab memory (`digivasserver-ai/dev-lab-memory`): `03857b278`
 
 ## Status
