@@ -40,7 +40,7 @@ jobs:
         working-directory: docs
 
       - name: Build with Jekyll
-        run: bundle exec jekyll build --destination "${{ steps.pages.outputs.path }}"
+        run: bundle exec jekyll build --destination ../_site
         working-directory: docs
         env:
           JEKYLL_ENV: production
@@ -48,7 +48,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/_site
+          path: _site
 
   deploy:
     environment:
