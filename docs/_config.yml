@@ -58,8 +58,7 @@ exclude:
   - gradle
   - .gradle
   - .idea
-  - *.iml
+  - '*.iml'
   - local.properties
-  - *.md.bak
-  - .DS_Store
-EOF
+  - '*.md.bak'
+  - '.DS_Store'
