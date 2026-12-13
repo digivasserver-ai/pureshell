@@ -139,23 +139,60 @@ grep -q '\[pureshell: timed out after' "$FACADE" || { echo "FAIL timeout marker 
 grep -rq '\[pureshell: timed out after' "$ROOT/docs" || { echo "FAIL timeout marker missing from docs"; fail=1; }
 grep -q '\[pureshell: stderr truncated; showing last 64 KiB\]' "$FACADE" || { echo "FAIL truncation marker missing from code"; fail=1; }
 
-# Public surface freeze: only PureShell and its nested public types are API.
-PUBLIC_TOP=$(grep -rhoE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/PureShell.kt" | sort -u)
-if [ "$PUBLIC_TOP" != "object PureShell" ]; then
-  echo "FAIL unexpected top-level public type in PureShell.kt: $PUBLIC_TOP"; fail=1
+# Public surface freeze: exactly one top-level public type (the PureShell
+# object); ShellResult/StreamingResult/InteractiveSession are nested inside it.
+PUBLIC_TOP_COUNT=$(grep -cE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' "$FACADE")
+if [ "$PUBLIC_TOP_COUNT" != "1" ]; then
+  echo "FAIL expected exactly 1 top-level public type in PureShell.kt, got $PUBLIC_TOP_COUNT"; fail=1
 fi
+grep -qE '^object PureShell' "$FACADE" || { echo "FAIL top-level type is not object PureShell"; fail=1; }
 for type in "data class ShellResult" "data class StreamingResult" "class InteractiveSession"; do
-  grep -qE "^[[:space:]]*$type" "$FACADE" || { echo "FAIL public nested type missing: $type"; fail=1; }
+  grep -qE "^[[:space:]]+$type" "$FACADE" || { echo "FAIL public nested type missing: $type"; fail=1; }
 done
+
+# api.txt freezes types, constants, fields, and methods. A new public fun in
+# the facade must be added here deliberately or the exact-name check below fails.
 for line in \
   "public object PureShell" \
+  "public const PureShell.EXIT_TIMEOUT" \
+  "public const PureShell.STDERR_CAP_BYTES" \
+  "public const PureShell.MAX_STREAM_LINE_CHARS" \
+  "public const PureShell.MAX_MAIN_THREAD_WRITE_BYTES" \
   "public data class PureShell.ShellResult" \
+  "public val PureShell.ShellResult.exitCode" \
+  "public val PureShell.ShellResult.stdout" \
+  "public val PureShell.ShellResult.stderr" \
+  "public val PureShell.ShellResult.durationMs" \
   "public data class PureShell.StreamingResult" \
-  "public class PureShell.InteractiveSession"; do
+  "public val PureShell.StreamingResult.exitCode" \
+  "public val PureShell.StreamingResult.durationMs" \
+  "public val PureShell.StreamingResult.stderrTail" \
+  "public val PureShell.StreamingResult.stderrTruncated" \
+  "public fun PureShell.init(Context)" \
+  "public fun PureShell.run(String): ShellResult" \
+  "public fun PureShell.runStreaming(String, (String) -> Unit): StreamingResult" \
+  "public fun PureShell.openSession((ByteArray) -> Unit): InteractiveSession" \
+  "public fun PureShell.runScript(String, Long): ShellResult" \
+  "public class PureShell.InteractiveSession" \
+  "public fun PureShell.InteractiveSession.write(ByteArray)" \
+  "public fun PureShell.InteractiveSession.write(String)" \
+  "public fun PureShell.InteractiveSession.resize(Int, Int)" \
+  "public fun PureShell.InteractiveSession.close()" \
+  "public fun PureShell.InteractiveSession.isRunning(): Boolean"; do
   grep -qxF "$line" "$ROOT/pureshell-sdk/api.txt" || { echo "FAIL api.txt lacks: $line"; fail=1; }
 done
+
+EXPECTED_FUNCS=$(printf '%s\n' close init isRunning openSession resize run runScript runStreaming write | sort -u)
+ACTUAL_FUNCS=$(grep -E '^ {4}fun |^ {8}fun ' "$FACADE" \
+  | grep -vE '^ +(private|internal) fun' \
+  | sed -E 's/^ +fun ([A-Za-z]+).*/\1/' \
+  | sort -u)
+if [ "$ACTUAL_FUNCS" != "$EXPECTED_FUNCS" ]; then
+  echo "FAIL public fun surface drift; expected: $EXPECTED_FUNCS; actual: $ACTUAL_FUNCS"; fail=1
+fi
+
 OTHER_SDK_FILES=$(find "$ROOT/pureshell-sdk/src/main/java" -name '*.kt' ! -name 'PureShell.kt')
-if grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTHER_SDK_FILES; then
+if grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTHER_SDK_FILES >/dev/null; then
   echo "FAIL undocumented top-level public type outside PureShell.kt"; fail=1
 fi
 echo "OK   public surface freeze (see pureshell-sdk/api.txt)"

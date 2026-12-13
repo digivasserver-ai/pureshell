@@ -1,4 +1,26 @@
 public object PureShell
+public const PureShell.EXIT_TIMEOUT
+public const PureShell.STDERR_CAP_BYTES
+public const PureShell.MAX_STREAM_LINE_CHARS
+public const PureShell.MAX_MAIN_THREAD_WRITE_BYTES
 public data class PureShell.ShellResult
+public val PureShell.ShellResult.exitCode
+public val PureShell.ShellResult.stdout
+public val PureShell.ShellResult.stderr
+public val PureShell.ShellResult.durationMs
 public data class PureShell.StreamingResult
+public val PureShell.StreamingResult.exitCode
+public val PureShell.StreamingResult.durationMs
+public val PureShell.StreamingResult.stderrTail
+public val PureShell.StreamingResult.stderrTruncated
+public fun PureShell.init(Context)
+public fun PureShell.run(String): ShellResult
+public fun PureShell.runStreaming(String, (String) -> Unit): StreamingResult
+public fun PureShell.openSession((ByteArray) -> Unit): InteractiveSession
+public fun PureShell.runScript(String, Long): ShellResult
 public class PureShell.InteractiveSession
+public fun PureShell.InteractiveSession.write(ByteArray)
+public fun PureShell.InteractiveSession.write(String)
+public fun PureShell.InteractiveSession.resize(Int, Int)
+public fun PureShell.InteractiveSession.close()
+public fun PureShell.InteractiveSession.isRunning(): Boolean
