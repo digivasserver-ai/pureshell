@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,14 +30,24 @@ class DashboardActivity : Activity() {
     private val pollEveryMs = 5_000L
     private lateinit var cards: LinearLayout
     private lateinit var statusStrip: TextView
+    // UI-reference redesign (docs/assets/ui-reference/): three sections
+    // switched by the bottom nav — Terminal home, Snippets, Connections.
+    private lateinit var headerSmall: TextView
+    private lateinit var headerTitle: TextView
+    private lateinit var homeSection: LinearLayout
+    private lateinit var snippetsSection: LinearLayout
+    private lateinit var connectionsSection: LinearLayout
+    private var connStatus: TextView? = null
+    private val navButtons = mutableListOf<Button>()
 
-    // Sync targets: (key, label, description)
+    // Personal tasks (UI reference: "Today · 3 tasks"): cards that open the
+    // terminal and run a command. Lab sync tools live behind the HTTP API /
+    // Settings, not on this personal home screen.
     private val targets = listOf(
-        Target("github_sync", "GitHub Sync", "Push memory repo to GitHub mirror"),
-        Target("gitlab_sync", "GitLab Sync", "Push memory repo to GitLab mirror"),
-        Target("memory_sync", "Memory Sync", "Regenerate maps, verify wiring, commit"),
-        Target("shizuku", "Shizuku", "Start Shizuku privileged-access server"),
-        Target("endpoint", "ADB Endpoint", "View/set wireless debugging endpoint")
+        Target("disk", "Check disk space", "df -h"),
+        Target("whoami", "Who am I", "id"),
+        Target("where", "Current directory", "pwd"),
+        Target("files", "List files", "ls")
     )
 
     private data class Target(val key: String, val label: String, val desc: String)
@@ -71,88 +82,195 @@ class DashboardActivity : Activity() {
         }
     }
 
+    private fun rounded(colorHex: Long, radiusDp: Float = 22f): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * resources.displayMetrics.density
+            setColor(colorHex.toInt())
+        }
+
+    private fun navButton(label: String, tab: Int): Button = Button(this).apply {
+        text = label
+        textSize = 13f
+        setBackgroundColor(0x00000000)
+        setOnClickListener { showTab(tab) }
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    }
+
+    private fun showTab(tab: Int) {
+        homeSection.visibility = if (tab == 0) View.VISIBLE else View.GONE
+        snippetsSection.visibility = if (tab == 1) View.VISIBLE else View.GONE
+        connectionsSection.visibility = if (tab == 2) View.VISIBLE else View.GONE
+        headerSmall.text = when (tab) { 1 -> "Snippets"; 2 -> "Connections"; else -> "Today" }
+        headerTitle.text = when (tab) {
+            1 -> "Saved commands"
+            2 -> "Your connections"
+            else -> "${targets.size} tasks"
+        }
+        navButtons.forEachIndexed { i, b ->
+            b.setTextColor(if (i == tab) 0xFF34D399.toInt() else 0xFF9CA3AF.toInt())
+        }
+    }
+
+    private fun openTerminal(command: String) {
+        val intent = Intent(this, dev.lab.pureshell.MainActivity::class.java)
+        intent.putExtra("preset_command", command)
+        startActivity(intent)
+    }
+
+    private fun snippetCard(title: String, command: String, preset: String): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(18, 14, 18, 14)
+            background = rounded(0xFF161B22)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 10 }
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(this).apply {
+            text = title; setTextColor(0xFFF3F4F6.toInt()); textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        texts.addView(TextView(this).apply {
+            text = command; setTextColor(0xFF9CA3AF.toInt()); textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+        })
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val run = Button(this).apply {
+            text = "▶"; setTextColor(0xFFFFFFFF.toInt())
+            background = rounded(0xFF059669, 26f)
+            setOnClickListener { openTerminal(preset) }
+        }
+        row.addView(run)
+        return row
+    }
+
     private fun buildUi(): View {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c(0xFF0D1117)) // #0d1117
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 28, 20, 20)
-            setBackgroundColor(c(0xFF0D1117)) // #0d1117
         }
 
-        // Header
-        root.addView(TextView(this).apply {
-            text = "🔄 Deepsync"
-            setTextColor(0xFFF3F4F6.toInt())
-            textSize = 28f
+        // Header (UI reference: small grey label + big title + green-dot status)
+        headerSmall = TextView(this).apply {
+            text = "Today"; setTextColor(0xFF9CA3AF.toInt()); textSize = 16f
+        }
+        root.addView(headerSmall)
+        headerTitle = TextView(this).apply {
+            text = "${targets.size} tasks"; setTextColor(0xFFF3F4F6.toInt()); textSize = 30f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        root.addView(TextView(this).apply {
-            text = "Lab sync dashboard · polls every 5s"
-            setTextColor(0xFF9CA3AF.toInt())
-            textSize = 13f
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 8, 0, 0)
-        })
-
-        // Status strip
+        }
+        root.addView(headerTitle)
         statusStrip = TextView(this).apply {
-            text = "Initializing…"
-            setTextColor(c(0xFFD1D5DB))
-            textSize = 12f
-            setPadding(0, 16, 0, 0)
-            gravity = Gravity.CENTER_HORIZONTAL
+            text = "● Initializing…"
+            setTextColor(c(0xFF9CA3AF))
+            textSize = 13f
+            setPadding(0, 4, 0, 0)
         }
         root.addView(statusStrip)
 
-        // Settings button
-        root.addView(Button(this).apply {
-            text = "⚙️ Settings"
-            setTextColor(0xFFF3F4F6.toInt())
-            textSize = 16f
-            setBackgroundColor(0xFF374151.toInt())
-            setPadding(20, 14, 20, 14)
-            setOnClickListener {
-                startActivity(Intent(this@DashboardActivity, SettingsActivity::class.java))
-            }
-        })
+        // ---- Terminal home section (command bar + quick access + task cards)
+        homeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // PureShell terminal entry
-        root.addView(Button(this).apply {
-            text = "🐚 PureShell Terminal"
-            setTextColor(0xFFF3F4F6.toInt())
-            textSize = 16f
-            setBackgroundColor(0xFF059669.toInt())
-            setPadding(20, 14, 20, 14)
+        val cmdBar = Button(this).apply {
+            text = ">_  Open terminal  ·  no proot, no root"
+            setTextColor(0xFFF3F4F6.toInt()); textSize = 15f
+            background = rounded(0xFF12271C, 28f)
+            setPadding(20, 18, 20, 18)
             setOnClickListener {
                 startActivity(Intent(this@DashboardActivity, dev.lab.pureshell.MainActivity::class.java))
             }
-        })
+        }
+        homeSection.addView(cmdBar)
 
-        // Shizuku setup entry
-        root.addView(Button(this).apply {
-            text = "🔐 Shizuku Setup"
-            setTextColor(0xFFF3F4F6.toInt())
-            textSize = 16f
-            setBackgroundColor(0xFF374151.toInt())
-            setPadding(20, 14, 20, 14)
-            setOnClickListener {
-                startActivity(Intent(this@DashboardActivity, ShizukuSetupActivity::class.java))
+        homeSection.addView(TextView(this).apply {
+            text = "Quick access"; setTextColor(0xFFF3F4F6.toInt()); textSize = 17f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, 22, 0, 10)
+        })
+        fun quickRow(a: String, b: String, onA: () -> Unit, onB: () -> Unit) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun q(text: String, act: () -> Unit) = Button(this@DashboardActivity).apply {
+                this.text = text; setTextColor(0xFFF3F4F6.toInt()); textSize = 14f
+                background = rounded(0xFF161B22, 24f); setPadding(14, 16, 14, 16)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginEnd = 6; marginStart = 6 }
+                setOnClickListener { act() }
             }
-        })
+            r.addView(q(a, onA)); r.addView(q(b, onB))
+            homeSection.addView(r)
+            (r.layoutParams as LinearLayout.LayoutParams).bottomMargin = 10
+        }
+        quickRow("🐚 Terminal", "✂️ Snippets",
+            { startActivity(Intent(this, dev.lab.pureshell.MainActivity::class.java)) },
+            { showTab(1) })
+        quickRow("🔗 Connections", "⚙️ Settings",
+            { showTab(2) },
+            { startActivity(Intent(this, SettingsActivity::class.java)) })
 
-        // Cards grid
+        homeSection.addView(TextView(this).apply {
+            text = "Tasks"; setTextColor(0xFFF3F4F6.toInt()); textSize = 17f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, 14, 0, 10)
+        })
         cards = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(cards)
+        homeSection.addView(cards)
+        root.addView(homeSection)
 
-        root.addView(TextView(this).apply {
-            text = "💡 Tap a card to run that sync · long-press for details"
-            setTextColor(0xFF6B7280.toInt())
-            textSize = 11f
-            setPadding(0, 20, 0, 0)
-            gravity = Gravity.CENTER_HORIZONTAL
+        // ---- Snippets section (saved commands; tap ▶ runs the real script)
+        snippetsSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        snippetsSection.addView(snippetCard("Disk usage", "df -h", "df -h"))
+        snippetsSection.addView(snippetCard("Memory", "cat /proc/meminfo", "cat /proc/meminfo"))
+        snippetsSection.addView(snippetCard("Processes", "ps -A", "ps -A"))
+        snippetsSection.addView(snippetCard("Network addresses", "ip addr", "ip addr"))
+        snippetsSection.addView(snippetCard("Kernel", "uname -a", "uname -a"))
+        snippetsSection.visibility = View.GONE
+        root.addView(snippetsSection)
+
+        // ---- Connections section (real local API + endpoint, not fake hosts)
+        connectionsSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        connStatus = TextView(this).apply {
+            setTextColor(0xFFD1D5DB.toInt()); textSize = 14f; setPadding(0, 8, 0, 12)
+        }
+        connectionsSection.addView(connStatus)
+        connectionsSection.addView(Button(this).apply {
+            text = "⚙️ Settings"; setTextColor(0xFFF3F4F6.toInt()); textSize = 15f
+            background = rounded(0xFF374151, 24f); setPadding(20, 14, 20, 14)
+            setOnClickListener { startActivity(Intent(this@DashboardActivity, SettingsActivity::class.java)) }
         })
+        connectionsSection.addView(Button(this).apply {
+            text = "🔐 Shizuku Setup"; setTextColor(0xFFF3F4F6.toInt()); textSize = 15f
+            background = rounded(0xFF374151, 24f); setPadding(20, 14, 20, 14)
+            setOnClickListener { startActivity(Intent(this@DashboardActivity, ShizukuSetupActivity::class.java)) }
+        })
+        connectionsSection.visibility = View.GONE
+        root.addView(connectionsSection)
 
-        return ScrollView(this).apply { addView(root) }
+        val scroll = ScrollView(this).apply { addView(root) }
+        outer.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Bottom nav (UI reference): Terminal · Snippets · Connections
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(0xFF161B22, 26f)
+            // Bottom inset: keep the buttons clear of the gesture-nav zone,
+            // where a tap is stolen as swipe-up-to-home (verified on device).
+            setPadding(dp(8), dp(8), dp(8), dp(30))
+        }
+        navButtons.clear()
+        navButtons += navButton(">_ Terminal", 0)
+        navButtons += navButton("Snippets", 1)
+        navButtons += navButton("Connections", 2)
+        navButtons.forEach { nav.addView(it) }
+        outer.addView(nav)
+        navButtons[0].setTextColor(0xFF34D399.toInt())
+
+        return outer
     }
 
     private fun refreshStatus() {
@@ -169,12 +287,11 @@ class DashboardActivity : Activity() {
         )
 
         val sb = StringBuilder()
-        sb.append("GitHub: ").append(status.github)
-        sb.append(" · GitLab: ").append(status.gitlab)
-        sb.append(" · Memory: ").append(status.memory)
-        sb.append(" · Savepoint: ").append(status.lastSavepoint)
+        sb.append("API 127.0.0.1:8795")
+        sb.append(" · Endpoint: ").append(status.adbEndpoint)
         sb.append(" · Shizuku: ").append(status.shizuku)
-        statusStrip.text = sb.toString()
+        statusStrip.text = "● " + sb.toString()
+        connStatus?.text = "API: 127.0.0.1:8795 (Bearer token)\nADB endpoint: ${status.adbEndpoint}\nShizuku: ${status.shizuku}\nLast savepoint: ${status.lastSavepoint}"
 
         // Rebuild cards (simple approach: clear and re-add)
         cards.removeAllViews()
@@ -187,7 +304,7 @@ class DashboardActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 16, 18, 16)
-            setBackgroundColor(0xFF1F2937.toInt()) // #1f2937
+            background = rounded(0xFF161B22, 20f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -228,14 +345,10 @@ class DashboardActivity : Activity() {
             textSize = 14f
             setBackgroundColor(0xFF374151.toInt())
             setPadding(16, 10, 16, 10)
-            setOnClickListener {
-                runTarget(t.key, t.label)
-            }
+            setOnClickListener { openTerminal(t.desc) }
         })
 
-        row.setOnClickListener {
-            runTarget(t.key, t.label)
-        }
+        row.setOnClickListener { openTerminal(t.desc) }
 
         return row
     }

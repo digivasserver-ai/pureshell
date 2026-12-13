@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -84,6 +86,13 @@ class MainActivity : Activity(), TerminalView.Listener {
         val mode = getSharedPreferences("deepsync_prefs", MODE_PRIVATE)
             .getString("shell_mode", "bundled")
         startSession(if (mode == "system") "/system/bin/sh" else null)
+        // Personal-UI entry: a task/snippet card launches us with a preset
+        // command to type into the fresh PTY once the shell is up.
+        intent?.getStringExtra("preset_command")?.let { cmd ->
+            Handler(Looper.getMainLooper()).postDelayed({
+                session?.input((cmd + "\n").toByteArray(Charsets.UTF_8))
+            }, 900)
+        }
     }
 
     private fun startSession(shellPath: String? = null) {
