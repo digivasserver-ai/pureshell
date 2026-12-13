@@ -197,6 +197,14 @@ if grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTH
 fi
 echo "OK   public surface freeze (see pureshell-sdk/api.txt)"
 
+# Contract tests live with the SDK artifact they verify.
+SDK_TEST_COUNT=$(grep -rh '@Test' "$ROOT/pureshell-sdk/src/androidTest" 2>/dev/null | wc -l)
+if [ "$SDK_TEST_COUNT" -lt 5 ]; then
+  echo "FAIL SDK instrumentation contract tests: found $SDK_TEST_COUNT @Test, expected >= 5"; fail=1
+else
+  echo "OK   SDK contract tests present ($SDK_TEST_COUNT @Test)"
+fi
+
 # Hot-path logging guard: terminal parsing/native bridge must not log raw output.
 if grep -nE 'Log\.[dwi]' \
      "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/TerminalEmulator.kt" \
