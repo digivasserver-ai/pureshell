@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Conformance harness: feeds each case to a shell on stdin, strips prompts, compares."""
-import subprocess, sys
+import os, subprocess, sys
 
 CASES = [
     ("echo-basic",    "echo hello",            "hello\n"),
@@ -40,7 +40,9 @@ def run_one(shell, cmd, cwd):
     return "\n".join(lines) + ("\n" if lines else ""), p.returncode
 
 def main():
-    shell = sys.argv[1]
+    # Absolute path: cases run with cwd=/tmp, so a relative shell path would
+    # resolve against /tmp and fail with FileNotFoundError.
+    shell = os.path.abspath(sys.argv[1])
     label = sys.argv[2] if len(sys.argv) > 2 else shell
     cwd = "/tmp"
     passed, failed = 0, []
