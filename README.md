@@ -15,7 +15,7 @@ A Linux shell on Android with no proot and no emulation. A Digivas Connect produ
 
 PureShell is a terminal app that runs a small, permissively-licensed shell natively on the Android kernel, inside the app sandbox. The PTY/JNI plumbing is shell-agnostic: the bundled userland is one option; Android's own `/system/bin/sh` (mksh) is another, through the identical PTY path.
 
-> ELF is a binary container format (System V ABI), not a language. On Android, the kernel runs `/system/bin/linker64` as the interpreter for dynamically linked ELF binaries — which is why the shell process appears as `linker64 …/bin/sh` in `ps`. See `provenance/PROVENANCE-SHELL.md`.
+> ELF is a binary container format (System V ABI), not a language. On Android, the kernel runs `/system/bin/linker64` as the interpreter for dynamically linked ELF binaries — which is why the shell process appears as `linker64 …/bin/sh` in `ps`. The bundled shell is a normal dynamically-linked ELF executed directly by the kernel on the physical CPU; `linker64` is the same loader every Android process uses, and there is no instruction translation or emulation layer. See `provenance/PROVENANCE-SHELL.md`.
 
 ## Conformance — read this first
 
@@ -28,7 +28,23 @@ Conformance harness (`conformance/run.py`, 18 cases):
 
 The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate components. The harness itself is validated by the host `/bin/sh` baseline at 18/18.
 
-The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is published in the lab memory wiki (`PURESHELL-CONFORMANCE-20261213.md`) and is the roadmap, in that order.
+The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is the roadmap, in that order. Per-case results for the bundled shell (host `/bin/sh` passes all 18):
+
+| Case | Bundled | Case | Bundled |
+|------|---------|------|---------|
+| echo-basic | ✅ pass | quote-s | ❌ fail |
+| echo-empty | ✅ pass | quote-d | ❌ fail |
+| pwd | ✅ pass | arith | ❌ fail |
+| cd-root | ❌ fail | cmdsub | ❌ fail |
+| exit-0 | ✅ pass | backtick | ❌ fail |
+| semicolon | ❌ fail | empty-line | ❌ fail |
+| and | ❌ fail | external-ls | ✅ pass |
+| or | ❌ fail | — | — |
+| pipe | ❌ fail | — | — |
+| redirect | ❌ fail | — | — |
+| var | ❌ fail | — | — |
+
+Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo).
 
 ## Licensing & IP
 
