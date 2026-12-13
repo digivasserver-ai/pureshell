@@ -8,7 +8,7 @@
 [![No GPL](badge-nogpl.png)](wiki/PURESHELL-LICENSING.md)
 
 <p align="center">
-<img src="animated-active.gif" alt="PureShell ACTIVE" width="200">
+<img src="animated-active-smooth.gif" alt="PureShell ACTIVE" width="200">
 </p>
 
 A Linux shell on Android with no proot and no emulation. A Digivas Connect product.</p>
