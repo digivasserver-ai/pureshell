@@ -12,7 +12,7 @@ import android.os.Looper
  * idle rather than parking. A tight retry loop would spin the CPU. The thread therefore
  * sleeps briefly on EAGAIN, which is cheap and predictable on a phone.
  */
-class ShellSession(
+internal class ShellSession(
     private val ctx: Context,
     private val onUpdate: () -> Unit,
     private val onExit: (code: Int, signal: Int) -> Unit

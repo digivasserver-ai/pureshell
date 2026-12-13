@@ -66,9 +66,9 @@ Interpreter:     /system/bin/linker64
 ```
 
 ### Build Reproducibility
-- Tag: `v1.2.0-rc3` → commit `32c34cc`
+- Checkout: current `HEAD` (`git rev-parse HEAD`)
 - Source: `git clone https://github.com/digivasserver-ai/pureshell`
-- Build: `./gradlew assembleDebug`
+- Build: `gradle :app:assembleDebug :pureshell-sdk:assembleRelease`
 - Verify: `unzip -l app-debug.apk` matches above
 
 ## Provenance Declaration
@@ -111,7 +111,7 @@ Interpreter:     /system/bin/linker64
 - [x] Zero GPL matches in source and APK
 - [x] Provenance declaration signed and published
 - [x] Patent declaration included in provenance
-- [x] Tag `v1.2.0-rc3` resolves to commit `32c34cc`
+- [x] Current checkout measurements verified by `tools/verify_measurements.sh`
 - [x] GitHub mirrors synced
 
 ## Verification Commands
@@ -137,9 +137,8 @@ unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
 unzip -l app-debug.apk | grep -ci gpl
 # 0
 
-# Tags
-git ls-remote --tags origin | grep v1.2.0-rc3
-# 32c34cc
+# Checkout
+git rev-parse HEAD
 
 # Patent notice
 grep -r "PATENT APPLICATION IN PREPARATION" app/src/main/

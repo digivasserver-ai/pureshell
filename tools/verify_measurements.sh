@@ -93,5 +93,85 @@ if grep -q 'testOptions' "$ROOT/pureshell-sdk/build.gradle.kts" && grep -A2 'tes
   echo "FAIL pureshell-sdk/build.gradle.kts: targetSdk nested in testOptions (silently ignored)"; fail=1
 fi
 
+# Public API surface — docs and facade must stay identical.
+FACADE="$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/PureShell.kt"
+for method in init run runStreaming openSession runScript; do
+  if grep -qE "^[[:space:]]*fun $method\(" "$FACADE"; then
+    echo "OK   facade defines $method"
+  else
+    echo "FAIL facade lacks documented $method"; fail=1
+  fi
+done
+
+for field in exitCode stdout stderr durationMs; do
+  grep -q "val $field" "$FACADE" || { echo "FAIL ShellResult lacks $field"; fail=1; }
+done
+echo "OK   ShellResult frozen fields present"
+for field in exitCode durationMs stderrTail stderrTruncated; do
+  grep -q "val $field" "$FACADE" || { echo "FAIL StreamingResult lacks $field"; fail=1; }
+done
+echo "OK   StreamingResult frozen fields present"
+
+grep -q 'const val EXIT_TIMEOUT = 124' "$FACADE" || { echo "FAIL EXIT_TIMEOUT constant missing"; fail=1; }
+grep -q 'const val STDERR_CAP_BYTES = 64 \* 1024' "$FACADE" || { echo "FAIL STDERR_CAP_BYTES constant missing"; fail=1; }
+grep -q 'const val MAX_MAIN_THREAD_WRITE_BYTES = 16 \* 1024' "$FACADE" || { echo "FAIL main-thread write bound missing"; fail=1; }
+grep -q 'MAX_MAIN_THREAD_WRITE_BYTES' "$FACADE" || { echo "FAIL write bound not referenced"; fail=1; }
+
+for method in run runStreaming runScript; do
+  grep -q "requireBackgroundThread(\"$method\")" "$FACADE" || { echo "FAIL missing background-thread guard for $method"; fail=1; }
+done
+echo "OK   blocking method guards present"
+
+if grep -qE '^[[:space:]]*fun [A-Za-z]+Sync\(' "$FACADE"; then
+  echo "FAIL internal *Sync method leaked into public facade"; fail=1
+fi
+if grep -rq 'maxMemMb' "$ROOT/pureshell-sdk/src/main/java"; then
+  echo "FAIL maxMemMb still present in SDK API"; fail=1
+fi
+if grep -rq 'charset("UTF-8")' "$ROOT/pureshell-sdk/src/main/java"; then
+  echo "FAIL charset(\"UTF-8\") found; use Charsets.UTF_8"; fail=1
+fi
+if grep -rqE 'import android\.app\.Activity|import android\.widget' "$ROOT/pureshell-sdk/src/main/java"; then
+  echo "FAIL Android UI import found in SDK module"; fail=1
+fi
+
+grep -q '\[pureshell: timed out after' "$FACADE" || { echo "FAIL timeout marker missing from code"; fail=1; }
+grep -rq '\[pureshell: timed out after' "$ROOT/docs" || { echo "FAIL timeout marker missing from docs"; fail=1; }
+grep -q '\[pureshell: stderr truncated; showing last 64 KiB\]' "$FACADE" || { echo "FAIL truncation marker missing from code"; fail=1; }
+
+# Public surface freeze: only PureShell and its nested public types are API.
+PUBLIC_TOP=$(grep -rhoE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/PureShell.kt" | sort -u)
+if [ "$PUBLIC_TOP" != "object PureShell" ]; then
+  echo "FAIL unexpected top-level public type in PureShell.kt: $PUBLIC_TOP"; fail=1
+fi
+for type in "data class ShellResult" "data class StreamingResult" "class InteractiveSession"; do
+  grep -qE "^[[:space:]]*$type" "$FACADE" || { echo "FAIL public nested type missing: $type"; fail=1; }
+done
+for line in \
+  "public object PureShell" \
+  "public data class PureShell.ShellResult" \
+  "public data class PureShell.StreamingResult" \
+  "public class PureShell.InteractiveSession"; do
+  grep -qxF "$line" "$ROOT/pureshell-sdk/api.txt" || { echo "FAIL api.txt lacks: $line"; fail=1; }
+done
+OTHER_SDK_FILES=$(find "$ROOT/pureshell-sdk/src/main/java" -name '*.kt' ! -name 'PureShell.kt')
+if grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTHER_SDK_FILES; then
+  echo "FAIL undocumented top-level public type outside PureShell.kt"; fail=1
+fi
+echo "OK   public surface freeze (see pureshell-sdk/api.txt)"
+
+# Hot-path logging guard: terminal parsing/native bridge must not log raw output.
+if grep -nE 'Log\.[dwi]' \
+     "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/TerminalEmulator.kt" \
+     "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/PtyNative.kt" \
+     "$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/PureShell.kt"; then
+  echo "FAIL Log.d/w/i found on SDK hot path"; fail=1
+fi
+
+# Docs must use the static PureShell facade, not the removed instance/Session forms.
+if grep -rqE 'PureShell\.instance|shell\.(run|runStreaming|openSession|runScript)\(|session\.onOutput' "$ROOT/docs"; then
+  echo "FAIL stale documented API call found (instance/shell/session.onOutput)"; fail=1
+fi
+
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"
 exit "$fail"

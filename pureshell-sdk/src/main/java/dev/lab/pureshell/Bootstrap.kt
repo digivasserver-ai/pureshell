@@ -11,7 +11,7 @@ import java.io.File
  * All binaries are built under the Apache License 2.0. No external GPL
  * dependencies are bundled.
  */
-class Bootstrap(private val ctx: Context) {
+internal class Bootstrap(private val ctx: Context) {
 
     data class Paths(val binDir: File, val libDir: File, val prog: File, val sh: File)
 

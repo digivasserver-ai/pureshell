@@ -1,0 +1,4 @@
+public object PureShell
+public data class PureShell.ShellResult
+public data class PureShell.StreamingResult
+public class PureShell.InteractiveSession

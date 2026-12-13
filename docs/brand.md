@@ -81,34 +81,45 @@ Just as SQLite gave apps "database as a capability" and WebView gave apps "brows
 ## The API Surface (What Apps Actually Call)
 
 ```kotlin
-// One dependency, one API
-val shell = PureShell.instance
-
-// Run command, get structured result
-val result = shell.run("ls -la /sdcard/Download")
+// One dependency, one API. Blocking calls must run on a background thread.
+// One-shot commands use pipes, so stdout and stderr stay separate.
+val mainHandler = Handler(Looper.getMainLooper())
+val result = PureShell.run("ls -la /sdcard/Download")
 result.exitCode      // Int
 result.stdout        // String
 result.stderr        // String
 result.durationMs    // Long
 
-// Streaming for long-running
-shell.runStreaming("rsync -av /src /dst") { line ->
-    ui.updateProgress(line)
+// Streaming returns StreamingResult, not ShellResult: stdout is delivered
+// as lines and not retained; stderr keeps only its last 64 KiB.
+val streaming = PureShell.runStreaming("rsync -av /src /dst") { line ->
+    mainHandler.post { ui.updateProgress(line) }
 }
+streaming.exitCode
+streaming.durationMs
+streaming.stderrTail
+streaming.stderrTruncated
 
-// Interactive PTY session
-val session = shell.openSession()
+// Interactive PTY session. The listener is registered before spawn, so
+// immediately emitted output is not lost. Chunks are raw ByteArray values
+// delivered on the reader thread.
+val session = PureShell.openSession { chunk ->
+    mainHandler.post { ui.render(chunk) }
+}
 session.write("vim config.json\n")
-session.onOutput { chunk -> ui.render(chunk) }
 session.close()
 
-// Script execution with timeout + resource limits
-shell.runScript("""
+// Script execution with a timeout. On timeout the exit code is 124 and
+// stderr ends with: [pureshell: timed out after 30000ms; exit 124]
+// A legitimate child exit code of 124 is distinguishable only by that marker.
+// Descendant termination is best-effort; detached descendants may escape.
+// Per-child memory caps are not currently enforced.
+PureShell.runScript("""
     #!/bin/sh
     for f in *.jpg; do
         convert "$f" -resize 50% "thumb_$f"
     done
-""", timeoutMs = 30_000, maxMemMb = 64)
+""", timeoutMs = 30_000)
 ```
 
 ## The Brand Visual Language

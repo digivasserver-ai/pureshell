@@ -55,8 +55,8 @@ implementation "com.digivas.pureshell:pureshell:1.2.0"
 // One line. PureShell initializes on first use.
 PureShell.init(context)
 
-// Run a command
-val result = shell.run("ls -la /sdcard/Download")
+// Run a command from a background thread (blocking APIs reject the main thread)
+val result = PureShell.run("ls -la /sdcard/Download")
 
 // Or use the HTTP API
 val client = HttpClient()

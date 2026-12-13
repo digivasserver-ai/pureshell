@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "PureShell"
 include(":app")
 include(":pureshell-sdk")
+include(":sample")

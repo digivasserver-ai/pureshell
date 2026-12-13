@@ -32,8 +32,8 @@ implementation "com.digivas.pureshell:pureshell:1.2.0"
 // One line init
 PureShell.init(context)
 
-// Run anything, get structured result
-val result = shell.run("rsync -av /src /dst")
+// Run anything from a background thread, get a structured result
+val result = PureShell.run("ls -la /sdcard/Download")
 result.exitCode      // Int
 result.stdout        // String
 result.stderr        // String
@@ -72,7 +72,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 | APK native libs | 8 artifacts (4 ABI × 2 libs) | `unzip -l app-debug.apk \| grep -E '\.so$|bin/sh'` |
 | GPL scan | 0 matches | `unzip -l app-debug.apk \| grep -ci gpl` |
 
-**Tag:** `v1.2.0-rc3` → commit `32c34cc` (frozen for verification)
+**Verification:** current checkout (`git rev-parse HEAD`) plus `tools/verify_measurements.sh`
 
 ---
 

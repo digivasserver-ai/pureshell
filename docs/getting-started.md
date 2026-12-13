@@ -21,15 +21,25 @@ Download from [Releases](https://github.com/digivasserver-ai/pureshell/releases)
 // Initialize (once per app lifecycle)
 PureShell.init(context)
 
-// Run a command
-val result = shell.run("ls -la /sdcard/Download")
+// Run a command from a background thread (blocking APIs reject the main thread)
+val result = PureShell.run("ls -la /sdcard/Download")
 println("Exit: ${result.exitCode}")
 println("Output: ${result.stdout}")
 ```
 
+### API contract
+
+- `run`, `runStreaming`, and `runScript` block and throw if called from the main thread.
+- One-shot commands use separate stdout/stderr pipes. Interactive PTY output is merged by design.
+- `runStreaming` does not retain stdout. It returns `StreamingResult`, whose `stderrTail` contains the last 64 KiB of stderr; `stderrTruncated` is the machine-readable truncation signal.
+- `runScript` timeout returns exit code `124` and appends `[pureshell: timed out after <timeoutMs>ms; exit 124]` to stderr. A legitimate child exit code of `124` can be distinguished only by that marker.
+- Timeout descendant termination is best-effort; detached or double-forked descendants may escape.
+- Interactive main-thread writes are limited to 16 KiB to bound, not eliminate, possible PTY blocking.
+- Per-child memory caps are not currently enforced.
+
 ## Verification
 
-All claims are verifiable at frozen tag `v1.2.0-rc3` (`32c34cc`):
+All claims are verifiable in the current checkout:
 
 ```bash
 # Verify shell.c source
@@ -52,8 +62,8 @@ unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
 unzip -l app-debug.apk | grep -ci gpl
 # 0
 
-# Verify tags
-git ls-remote --tags origin | grep v1.2.0-rc3
+# Verify checkout
+git rev-parse HEAD
 ```
 
 ## Running the App

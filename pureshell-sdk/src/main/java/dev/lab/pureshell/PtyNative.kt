@@ -15,7 +15,7 @@ package dev.lab.pureshell
  * the parse path. Writes come from the UI thread; nativeWrite() is a single write(2) on
  * the master fd and is safe to call concurrently.
  */
-class PtyNative {
+internal class PtyNative {
 
     companion object {
         init { System.loadLibrary("ptyjni") }

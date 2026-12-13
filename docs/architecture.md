@@ -149,8 +149,7 @@ unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
 unzip -l app-debug.apk | grep -ci gpl
 # 0
 
-# Tags
-git ls-remote --tags origin | grep v1.2.0-rc3
-# 32c34cc
+# Checkout
+git rev-parse HEAD
 ```
 EOF
