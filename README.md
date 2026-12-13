@@ -44,7 +44,7 @@ Per-case results for the bundled shell (host `/bin/sh` passes all 18), reproduce
 | redirect | ✅ pass | — | — |
 | var | ✅ pass | — | — |
 
-Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo). Source record: `wiki/PURESHELL-CONFORMANCE-20261213.md` in `digivasserver-ai/dev-lab-memory` at `bf1b7f40b`.
+Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo). Source record: `wiki/PURESHELL-CONFORMANCE-20261213.md` in `digivasserver-ai/dev-lab-memory` on `master` (corrected record first committed at `ade3252c2`; supersedes `bf1b7f40b`).
 
 ## Licensing & IP
 
@@ -54,10 +54,12 @@ Apache License 2.0 (see `LICENSE`). No GPL userland is bundled in the current bu
 
 ## Pin
 
-Checkable at tag `v1.2.0-rc1` in both repositories:
+Checkable at tag `v1.2.0-rc4` in this repository:
 
-- this repo (`digivasserver-ai/pureshell`): `0bbca94`
-- lab memory (`digivasserver-ai/dev-lab-memory`): `03857b278`
+- this repo (`digivasserver-ai/pureshell`): tag `v1.2.0-rc4`
+- lab memory (`digivasserver-ai/dev-lab-memory`): `wiki/PURESHELL-CONFORMANCE-20261213.md` on `master` — that repo carries tag `v1.2.0-rc1` only, so do not assume the same tag exists in both
+
+`git rev-parse <tag>` returns the annotated tag object, not the commit — use `<tag>^{commit}`.
 
 ## Status
 
