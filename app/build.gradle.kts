@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.digivas.deepsync.pureshell"
-        minSdk = 26
+        minSdk = 23
         targetSdk = 36
         versionCode = 10
         versionName = "1.2.0-deepsync"

@@ -36,7 +36,12 @@ class MainActivity : Activity(), TerminalView.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT), Context.RECEIVER_EXPORTED)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT), Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT))
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Build x86_64 + x86 (32-bit) variants for Android emulators.
+# Build x86_64, x86 (32-bit) and armeabi-v7a (32-bit ARM) variants
+# for Android emulators and older/32-bit devices.
 # Uses the NDK wrapper clang (execs Termux clang with the NDK resource dir):
 # Termux clang alone lacks x86/x86_64 Android runtime libs
 # (libclang_rt.builtins.a) — verified 2026-12-13.
@@ -8,6 +9,8 @@
 #   app/src/main/prebuilt/x86/libptyjni.so
 #   app/src/main/assets/bin/x86_64/sh
 #   app/src/main/assets/bin/x86/sh
+#   app/src/main/prebuilt/armeabi-v7a/libptyjni.so
+#   app/src/main/assets/bin/armeabi-v7a/sh
 set -eu
 ROOT=/root/pureshell
 NDK=/root/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64
@@ -38,5 +41,7 @@ build_variant() {
   readelf -h "$ROOT/app/src/main/assets/bin/$abi/sh" | grep -E 'Class|Machine|Type|Entry'
 }
 
-build_variant x86_64-linux-android26 x86_64
-build_variant i686-linux-android26 x86
+build_variant x86_64-linux-android23 x86_64
+build_variant i686-linux-android23 x86
+
+build_variant armv7a-linux-androideabi23 armeabi-v7a

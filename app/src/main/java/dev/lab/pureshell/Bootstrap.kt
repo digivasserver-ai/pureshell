@@ -33,6 +33,7 @@ class Bootstrap(private val ctx: Context) {
             val abiAsset = when (primaryAbi) {
                 "x86_64" -> "bin/x86_64/sh"
                 "x86" -> "bin/x86/sh"
+                "armeabi-v7a" -> "bin/armeabi-v7a/sh"
                 else -> null
             }
             val asset = if (abiAsset != null) {

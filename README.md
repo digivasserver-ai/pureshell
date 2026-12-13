@@ -74,7 +74,7 @@ Cross-compiled binaries targeting `aarch64-linux-android` use `/system/bin/linke
 
 ## Scope boundary — what is (and is not) in the APK
 
-The embeddable artifact is the APK only: `libptyjni.so` (11,832 bytes) plus `assets/bin/sh` (10,256 bytes). No compiler, no Tumbleweed userland, and no NDK runtime is bundled in it — verify with `unzip -l app-debug.apk`.
+The embeddable artifact is the APK only: `libptyjni.so` plus the bundled `sh` binary, built for four ABIs in one universal APK — `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` (32-bit) — targeting API 23+ (`minSdk 23`). No compiler, no Tumbleweed userland, and no NDK runtime is bundled in it — verify with `unzip -l app-debug.apk`. Runtime on non-ARM64 ABIs is build-verified (ELF headers) but not emulator-tested from this ARM lab.
 
 The GCC/Clang/NDK toolchains mentioned in lab notes are **build-host tools in the development lab's proot**, used to produce those two binaries. They are not shipped, not fetched at runtime, and not part of the embeddable artifact. The proot/Tumbleweed layer is how this lab builds and tests; an embedder receives only the APK contents above and the GPL audit (`unzip -l APK | grep -i GPL` = 0) applies to that artifact.
 

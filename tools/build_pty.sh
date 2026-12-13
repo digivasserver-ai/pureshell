@@ -22,7 +22,7 @@ echo "JAVA_HOME=$JAVA_HOME"
 # Strip these: the device provides them, and shipping them would fail to load.
 #   __ANDROID_API__ is what clang targets; 26 matches minSdk in build.gradle.kts.
 /data/data/com.termux/files/usr/bin/clang \
-  --target=aarch64-linux-android26 \
+  --target=aarch64-linux-android23 \
   -fPIC -shared -O2 \
   -fvisibility=hidden \
   -I"$ROOT/app/src/main/c" \
