@@ -29,15 +29,19 @@ jobs:
           ruby-version: '3.2'
           bundler-cache: true
           cache-version: 0
+          working-directory: docs
 
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v4
 
+      - name: Install dependencies
+        run: bundle install
+        working-directory: docs
+
       - name: Build with Jekyll
-        run: |
-          cd docs
-          bundle exec jekyll build --destination "${{ steps.pages.outputs.path }}"
+        run: bundle exec jekyll build --destination "${{ steps.pages.outputs.path }}"
+        working-directory: docs
         env:
           JEKYLL_ENV: production
 
