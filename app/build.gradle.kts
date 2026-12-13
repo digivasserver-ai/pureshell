@@ -13,6 +13,7 @@ android {
         targetSdk = 36
         versionCode = 10
         versionName = "1.2.0-deepsync"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // The PTY bridge is a JNI .so. It is built OUTSIDE Gradle with the Termux
@@ -43,7 +44,9 @@ android {
 }
 
 dependencies {
-    // Deliberately NO androidx dependencies.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    // Deliberately NO androidx dependencies in the app itself.
     //
     // 1) The build originally pulled appcompat + core-ktx and died with
     //    "AAPT2 Daemon startup failed" - AAPT2 is a native binary the Gradle daemon

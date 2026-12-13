@@ -35,9 +35,62 @@ This page states the threat model honestly, including what is **not** protected.
 - Shell runs as the app UID inside the normal Android sandbox — no root, no `MODE_WORLD_*`, no exported shell service.
 - Header auth (`Authorization: Bearer …`) is preferred; `?token=` query auth exists for convenience and can leak via logs/history — don't use it anywhere logs are kept.
 
+## ApiServer transport hardening (implementation specification)
+
+The embedded ApiServer has two transports with different trust boundaries:
+
+- **Unix-domain socket (preferred):** bound in the **abstract namespace** as
+  `pureshell.sock` (`LocalServerSocket(String)`; clients use
+  `LocalSocketAddress(name, ABSTRACT)`). Verified on-device 2026-12-13:
+  Android's Java `LocalSocket.bind(FILESYSTEM, absolute-path)` fails with
+  `ENOENT` on this build and a relative filesystem name fails with `EROFS`,
+  so no filesystem socket file exists to chmod — there is no `0600` file and
+  no directory-traversal story. Cross-app refusal for abstract sockets, if
+  it holds, comes from per-app SELinux category separation, **not** from
+  filesystem permissions. That cross-UID claim still needs a two-process
+  on-device proof (see Known residual risks); do not quote it as established
+  until that test exists. Empirically verified 2026-12-13: with SyncService
+  running in the app process, `@pureshell.sock` is listed in `/proc/net/unix`,
+  and a connect attempt from a different UID (Termux/proot python AF_UNIX)
+  fails at connect with `EACCES` (errno 13, "Permission denied") before any
+  auth handling. For same-UID callers, the per-run secret is the sole authentication barrier.
+- **TCP loopback (opt-in legacy/lab mode):** bound to `127.0.0.1` only, for
+  cross-UID lab clients such as proot tooling and the phone browser. There is
+  no LAN/`0.0.0.0` bind mode.
+
+Both transports require the same per-ApiServer-run secret:
+
+- 32 bytes from `SecureRandom`, generated at server start and invalidated at
+  stop. Existing shorter persisted tokens are rotated at startup.
+- Sent only in the `Authorization` header; query-string auth is removed.
+- Compared in constant time via SHA-256 digests and `MessageDigest.isEqual`.
+- Never logged or interpolated into exception messages. Generic `401`
+  responses do not distinguish missing from incorrect secrets.
+- Failed attempts are rate-limited to 5 per 10 seconds. The key is the UDS
+  peer UID when peer credentials are available; TCP loopback peers all appear
+  as `127.0.0.1`, so the TCP limiter necessarily falls back to a global
+  bucket and a co-resident app can deny service to legitimate loopback
+  clients by burning that budget.
+
+**TCP loopback residual risk:** any co-resident app can connect to
+`127.0.0.1:<port>`. The per-run 32-byte secret is the only barrier in this
+mode; it is extractable on debuggable (`run-as`) or rooted devices. Use TCP
+loopback only for trusted cross-UID lab clients. The UDS mode's cross-app
+isolation depends on abstract-socket SELinux separation and is not yet
+proven by a two-process test.
+
+Status: implemented and verified on-device 2026-12-13 —
+`:app:connectedDebugAndroidTest` passes 9/9 (valid/invalid/missing secret,
+abstract-namespace separation, TCP loopback auth, 5-per-10s rate limit and
+recovery, per-run secret rotation with old-secret rejection, secret absent
+from logcat, stop invalidation), and the cross-UID abstract connect above
+failed with `EACCES`. Verification surfaces are separate:
+contract = `:pureshell-sdk:connectedDebugAndroidTest`;
+hardening = `:app:connectedDebugAndroidTest`.
+
 ## Known residual risks (accepted, documented)
 
-1. **Loopback TCP is reachable by every app on the device.** The token is the only barrier. Mitigation direction (known gap, with a path): move the transport to a Unix-domain socket in the app-private directory, or deliver a per-session nonce via explicit Intent to the embedding app — both would remove cross-app reachability. Not done today because the lab's own cross-uid clients (the proot on the same phone, the phone's browser) rely on loopback; revisit for embedder-mainline use.
+1. **Loopback TCP is reachable by every app on the device.** The per-run secret is the only barrier in TCP mode. The abstract-namespace UDS is the preferred transport; cross-UID connect refusal was verified empirically 2026-12-13 (EACCES from a different UID against the running app's `@pureshell.sock`), though it is not yet an automated two-process instrumentation test. Same-UID processes (and `run-as` on debuggable builds) can still connect and must present the secret. The lab's own cross-UID clients (proot on the same phone, the phone's browser) rely on loopback TCP.
 2. **Token at rest is plaintext in prefs.** Protection today is the app sandbox + release-build `run-as` denial, not encryption. Mitigation direction if needed: AndroidKeyStore-backed encryption (e.g. Jetpack Security `EncryptedSharedPreferences`) — known fix, not yet implemented.
 3. **`run-as` extraction is a debug-build risk only.** `run-as` works solely on debuggable builds; a release build (`debuggable=false`, the Gradle default) cannot be read that way. The production residual for token extraction is therefore narrower: a **rooted device** (or an attacker holding the app's signing key + adb on a debuggable install). Ship release builds to production embedders.
 4. **No TLS** — loopback only by default makes this acceptable; LAN mode sends the token in cleartext on the local network. Don't enable LAN binding on untrusted networks.

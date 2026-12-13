@@ -91,7 +91,7 @@ class SettingsActivity : Activity() {
         root.addView(apiPort)
 
         val apiToken = EditText(this).apply {
-            hint = "API bearer token (optional, blank = no auth)"
+            hint = "API bearer secret (regenerated on each service start)"
             setText(prefs.getString("api_token", ""))
             setTextColor(0xFFE5E7EB.toInt())
             setHintTextColor(0xFF6B7280.toInt())
@@ -179,7 +179,7 @@ class SettingsActivity : Activity() {
         })
 
         root.addView(TextView(this).apply {
-            text = "💡 API uses Bearer token auth. Set a token in settings, then call: curl -H \"Authorization: Bearer <token>\" http://<phone-ip>:<port>/status"
+            text = "💡 API uses Bearer auth on loopback/UDS. The secret is regenerated per service start; call: curl -H \"Authorization: Bearer <token>\" http://127.0.0.1:<port>/status"
             setTextColor(0xFF6B7280.toInt())
             textSize = 11f
             setPadding(0, 20, 0, 0)

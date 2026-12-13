@@ -2,6 +2,8 @@ package dev.lab.pureshell.deepsync
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.LocalServerSocket
+import android.net.LocalSocket
 import android.util.Log
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -10,33 +12,49 @@ import java.io.PrintWriter
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Embedded HTTP API server for deepsync.
  *
- * Endpoints (mirrors /root/endpoint_sync.py conventions):
- *   GET    /health          -> {"ok":true}
- *   GET    /status          -> JSON sync status
- *   GET    /tools           -> list of runnable tool names
- *   POST   /tool/<name>     -> run a sync tool (shell script)
- *   GET    /endpoint        -> current adb endpoint
- *   POST   /endpoint        -> set adb endpoint (body: "ip:port" or JSON)
- *   POST   /shizuku         -> start shizuku server
+ * Transports:
+ *  - Unix-domain socket in the abstract namespace named "pureshell.sock"
+ *    (preferred; no filesystem path — Android's Java LocalSocket cannot bind
+ *    a filesystem socket in the app dir on this build, verified on-device)
+ *  - TCP loopback on 127.0.0.1 (opt-in legacy/lab mode for cross-UID clients)
  *
- * Auth: Bearer token via Authorization header, or ?token= query param.
- * Token read from SharedPreferences (set in SettingsActivity).
+ * There is deliberately no LAN/0.0.0.0 bind mode.
+ *
+ * Auth: a per-server-run 32-byte secret is required in the Authorization
+ * header on both transports. Query-string auth is not accepted.
  */
-class ApiServer private constructor(
+class ApiServer(
     private val context: Context,
-    private val port: Int,
-    private val token: String?,
+    private val tcpPort: Int,
+    secretOverride: String?,
     private val syncListener: SyncListener,
-    private val bindLan: Boolean = false
+    private val enableTcpLoopback: Boolean = true,
+    udsNameOverride: String? = null
 ) : Runnable {
 
-    private var serverSocket: ServerSocket? = null
-    private var running = false
-    private var thread: Thread? = null
+    internal val udsName: String = udsNameOverride ?: "pureshell.sock"
+
+    @Volatile
+    private var activeSecret: String? = secretOverride
+
+    @Volatile
+    internal var boundTcpPort: Int = tcpPort
+        private set
+
+    private var localServerSocket: LocalServerSocket? = null
+    private var tcpServerSocket: ServerSocket? = null
+    @Volatile private var running = false
+    private var udsThread: Thread? = null
+    private var tcpThread: Thread? = null
+
+    private val authLimiter = AuthRateLimiter()
 
     interface SyncListener {
         fun runTool(name: String): String
@@ -50,56 +68,135 @@ class ApiServer private constructor(
     fun start(): Boolean {
         if (running) return true
         try {
-            // With no token configured, this server must not be reachable from the
-            // network: an unauthenticated control socket accepting /tool/<name>
-            // (savepoint, memory_sync, ...) is a bigger risk than the terminal parser.
-            // Loopback still serves the proot and the phone's own browser, which share
-            // this loopback. A configured token is what unlocks a wider bind.
-            // Loopback by default. Loopback is shared across apps on Android, so it is
-            // NOT a trust boundary - the token check below is. LAN exposure is opt-in.
-            val bindAddr = if (bindLan) null else InetAddress.getByName("127.0.0.1")
-            serverSocket = ServerSocket(port, 50, bindAddr)
-            serverSocket!!.setReuseAddress(true)
+            if (activeSecret.isNullOrBlank()) {
+                activeSecret = generateSecret()
+            }
+
+            // UDS first, in the abstract namespace. Verified on-device:
+            // LocalServerSocket(String) is the constructor that actually
+            // accepts connections (clients use Namespace.ABSTRACT);
+            // filesystem binds fail (ENOENT absolute / EROFS relative), and
+            // a manual bind+listen+dup socket connects but never accepts.
+            // close() may not release the abstract name promptly, so retry
+            // the bind once after a short pause.
+            localServerSocket = try {
+                LocalServerSocket(udsName)
+            } catch (_: java.io.IOException) {
+                Thread.sleep(250)
+                LocalServerSocket(udsName)
+            }
+
+            if (enableTcpLoopback) {
+                val bindAddr = InetAddress.getByName("127.0.0.1")
+                tcpServerSocket = ServerSocket(tcpPort, 50, bindAddr)
+                tcpServerSocket?.reuseAddress = true
+                boundTcpPort = tcpServerSocket?.localPort ?: tcpPort
+            }
+
             running = true
-            thread = Thread(this, "deepsync-api")
-            thread!!.isDaemon = true
-            thread!!.start()
-            Log.i("DeepsyncApi", "API server listening on ${bindAddr ?: "0.0.0.0"}:$port")
+            udsThread = Thread(this, "deepsync-api-uds").apply {
+                isDaemon = true
+                start()
+            }
+            if (enableTcpLoopback) {
+                tcpThread = Thread({ runTcpLoop() }, "deepsync-api-tcp").apply {
+                    isDaemon = true
+                    start()
+                }
+            }
+            Log.i("DeepsyncApi", "API server started (uds=$udsName, tcpLoopback=$enableTcpLoopback)")
             return true
         } catch (e: Exception) {
-            Log.e("DeepsyncApi", "failed to bind port $port", e)
+            Log.e("DeepsyncApi", "failed to bind API transports", e)
             running = false
-            serverSocket = null
+            activeSecret = null
+            closeTransports()
             return false
         }
     }
 
+    /** Test-only accessor; production callers must never log or persist-return this. */
+    internal fun activeSecretForTesting(): String = activeSecret ?: ""
+
     fun stop() {
         running = false
-        try { serverSocket?.close() } catch (_: Exception) {}
-        serverSocket = null
+        activeSecret = null
+        closeTransports()
     }
 
     override fun run() {
+        val server = localServerSocket ?: return
         while (running) {
             try {
-                val client = serverSocket?.accept() ?: break
-                client.setSoTimeout(5000)
-                Thread(handleClient(client), "deepsync-api-client").start()
+                val client = server.accept()
+                client.soTimeout = 5000
+                Thread(
+                    handleClient(
+                        input = client.getInputStream(),
+                        output = client.getOutputStream(),
+                        closeAction = { try { client.close() } catch (_: Exception) {} },
+                        peerKey = peerKey(client)
+                    ),
+                    "deepsync-api-client"
+                ).start()
             } catch (_: Exception) {
-                if (running) Log.w("DeepsyncApi", "accept error")
+                if (running) Log.w("DeepsyncApi", "UDS accept error")
             }
         }
     }
 
-    private fun handleClient(client: Socket) = Runnable {
+    private fun runTcpLoop() {
+        val server = tcpServerSocket ?: return
+        while (running) {
+            try {
+                val client = server.accept()
+                client.soTimeout = 5000
+                Thread(
+                    handleClient(
+                        input = client.getInputStream(),
+                        output = client.getOutputStream(),
+                        closeAction = { try { client.close() } catch (_: Exception) {} },
+                        peerKey = "tcp:127.0.0.1"
+                    ),
+                    "deepsync-api-client"
+                ).start()
+            } catch (_: Exception) {
+                if (running) Log.w("DeepsyncApi", "TCP accept error")
+            }
+        }
+    }
+
+    private fun peerKey(client: LocalSocket): String {
+        try {
+            val credentials = client.peerCredentials
+            if (credentials != null) {
+                return "uds:${credentials.uid}"
+            }
+        } catch (_: Throwable) {
+            // Fall through to the global fallback key.
+        }
+        return "uds:unknown"
+    }
+
+    private fun closeTransports() {
+        try { localServerSocket?.close() } catch (_: Exception) {}
+        try { tcpServerSocket?.close() } catch (_: Exception) {}
+        localServerSocket = null
+        tcpServerSocket = null
+    }
+
+    private fun handleClient(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        closeAction: () -> Unit,
+        peerKey: String
+    ) = Runnable {
         var reader: BufferedReader? = null
         var writer: PrintWriter? = null
         try {
-            reader = BufferedReader(InputStreamReader(client.getInputStream()))
-            writer = PrintWriter(OutputStreamWriter(client.getOutputStream()), true)
+            reader = BufferedReader(InputStreamReader(input))
+            writer = PrintWriter(OutputStreamWriter(output), true)
 
-            // Read request line
             var requestLine: String? = reader.readLine()
             if (requestLine == null) return@Runnable
 
@@ -108,32 +205,24 @@ class ApiServer private constructor(
             val method = parts[0].uppercase()
             var path = parts[1]
             val queryStart = path.indexOf('?')
-            var query: Map<String, String> = emptyMap()
             if (queryStart >= 0) {
-                query = parseQuery(path.substring(queryStart + 1))
                 path = path.substring(0, queryStart)
             }
 
-            // Read headers
             var contentLength = 0
             var authHeader: String? = null
             while (true) {
                 val header = reader.readLine()
                 if (header == null || header.isEmpty()) break
-                val h = header.lowercase()
-                if (h.startsWith("content-length:")) {
-                    contentLength = h.substringAfter("content-length:").trim().toIntOrNull() ?: 0
+                val lower = header.lowercase()
+                if (lower.startsWith("content-length:")) {
+                    contentLength = header.substringAfter(":").trim().toIntOrNull() ?: 0
                 }
-                if (h.startsWith("authorization:")) {
-                    // Compare the KEY case-insensitively but take the VALUE from the
-                    // original line: lowercasing the whole header also lowercases
-                    // "Bearer", and removePrefix("Bearer ") is case-sensitive - that
-                    // rejected a CORRECT token with 401.
+                if (lower.startsWith("authorization:")) {
                     authHeader = header.substringAfter(":").trim()
                 }
             }
 
-            // Read body
             var body = ""
             if (contentLength > 0) {
                 val buf = CharArray(contentLength)
@@ -141,110 +230,97 @@ class ApiServer private constructor(
                 body = String(buf, 0, read)
             }
 
-            // Auth check. There is no unauthenticated state: an empty token
-            // used to mean "open", which made every loopback app (loopback is
-            // shared across apps on Android, not a boundary) a controller.
-            val tokenOk = run {
-                // The scheme is case-insensitive (RFC 7235): take whatever follows
-                // the first space, so "Bearer", "bearer" and a bare token all work.
-                val provided = authHeader?.let { it.substringAfter(' ', it).trim() } ?: query["token"]
-                // Constant-time compare so a co-resident loopback client cannot
-                // oracle the token byte-by-byte from response timing.
-                !token.isNullOrBlank() && provided != null &&
-                    java.security.MessageDigest.isEqual(
-                        provided.toByteArray(Charsets.UTF_8),
-                        token.toByteArray(Charsets.UTF_8)
-                    )
-            }
-            if (!tokenOk) {
-                // Cheap online-guessing friction: small fixed delay on auth
-                // failure. The token is 128-bit random, so this is defence in
-                // depth against scanners, not the primary control.
-                try { Thread.sleep(120) } catch (_: Exception) {}
-            }
+            val provided = authHeader?.substringAfter(' ', authHeader)?.trim()
+            val secret = activeSecret
+            val tokenOk = !secret.isNullOrBlank() && provided != null &&
+                constantTimeEquals(provided, secret)
 
             val response = when {
-                !tokenOk -> json(mapOf("error" to "unauthorized"), 401)
-                path == "/health" -> json(mapOf("ok" to true, "service" to "deepsync"), 200)
-                path == "/status" -> {
-                    val s = syncListener.readStatus()
-                    json(mapOf(
-                        "github" to s.github,
-                        "gitlab" to s.gitlab,
-                        "memory" to s.memory,
-                        "storage" to s.storage,
-                        "lastSavepoint" to s.lastSavepoint,
-                        "adbEndpoint" to s.adbEndpoint,
-                        "shizuku" to s.shizuku,
-                        "apiPort" to s.apiPort
-                    ), 200)
+                authLimiter.isLimited(peerKey) -> json(mapOf("error" to "too many attempts"), 429)
+                !tokenOk -> {
+                    authLimiter.recordFailure(peerKey)
+                    json(mapOf("error" to "unauthorized"), 401)
                 }
-                path == "/tools" -> json(mapOf(
-                    "tools" to listOf("github_sync", "gitlab_sync", "memory_sync", "savepoint", "endpoint_sync")
-                ), 200)
-                path.startsWith("/tool/") -> {
-                    val name = path.substringAfter("/tool/")
-                    val result = syncListener.runTool(name)
-                    json(mapOf("tool" to name, "result" to result), 200)
+                else -> {
+                    authLimiter.recordSuccess(peerKey)
+                    route(method, path, body)
                 }
-                path == "/endpoint" -> {
-                    if (method == "GET") {
-                        val ep = syncListener.readEndpoint()
-                        json(mapOf("endpoint" to ep), 200)
-                    } else if (method == "POST") {
-                        var value = body.trim()
-                        if (value.startsWith("{")) {
-                            // try JSON parse manually (no gson available)
-                            val epKey = extractJsonString(value, "endpoint")
-                                ?: extractJsonString(value, "ip")
-                                ?: extractJsonString(value, "address")
-                            value = epKey ?: value
-                        }
-                        val ok = syncListener.writeEndpoint(value)
-                        json(mapOf("endpoint" to value, "ok" to ok), if (ok) 200 else 500)
-                    } else {
-                        json(mapOf("error" to "method not allowed"), 405)
-                    }
-                }
-                path == "/shizuku" -> {
-                    val result = syncListener.startShizuku()
-                    json(mapOf("result" to result), 200)
-                }
-                else -> json(mapOf("error" to "not found"), 404)
             }
 
             writer.println("HTTP/1.1 ${response.status} ${statusText(response.status)}")
             writer.println("Content-Type: application/json")
-            writer.println("Content-Length: ${response.body.toByteArray().size}")
+            writer.println("Content-Length: ${response.body.toByteArray(Charsets.UTF_8).size}")
             writer.println("Connection: close")
             writer.println()
             writer.print(response.body)
             writer.flush()
         } catch (e: Exception) {
-            Log.w("DeepsyncApi", "client handler error", e)
+            Log.w("DeepsyncApi", "client handler error")
         } finally {
             try { reader?.close() } catch (_: Exception) {}
             try { writer?.close() } catch (_: Exception) {}
-            try { client.close() } catch (_: Exception) {}
+            try { closeAction() } catch (_: Exception) {}
         }
     }
 
-    private fun parseQuery(q: String): Map<String, String> {
-        val out = mutableMapOf<String, String>()
-        for (pair in q.split("&")) {
-            val eq = pair.indexOf('=')
-            if (eq >= 0) {
-                out[pair.substring(0, eq)] = pair.substring(eq + 1)
-            } else {
-                out[pair] = ""
+    private fun route(method: String, path: String, body: String): Response {
+        return when {
+            path == "/health" -> json(mapOf("ok" to true, "service" to "deepsync"), 200)
+            path == "/status" -> {
+                val s = syncListener.readStatus()
+                json(mapOf(
+                    "github" to s.github,
+                    "gitlab" to s.gitlab,
+                    "memory" to s.memory,
+                    "storage" to s.storage,
+                    "lastSavepoint" to s.lastSavepoint,
+                    "adbEndpoint" to s.adbEndpoint,
+                    "shizuku" to s.shizuku,
+                    "apiPort" to boundTcpPort
+                ), 200)
             }
+            path == "/tools" -> json(mapOf(
+                "tools" to listOf("github_sync", "gitlab_sync", "memory_sync", "savepoint", "endpoint_sync")
+            ), 200)
+            path.startsWith("/tool/") -> {
+                val name = path.substringAfter("/tool/")
+                val result = syncListener.runTool(name)
+                json(mapOf("tool" to name, "result" to result), 200)
+            }
+            path == "/endpoint" -> {
+                if (method == "GET") {
+                    val ep = syncListener.readEndpoint()
+                    json(mapOf("endpoint" to ep), 200)
+                } else if (method == "POST") {
+                    var value = body.trim()
+                    if (value.startsWith("{")) {
+                        val epKey = extractJsonString(value, "endpoint")
+                            ?: extractJsonString(value, "ip")
+                            ?: extractJsonString(value, "address")
+                        value = epKey ?: value
+                    }
+                    val ok = syncListener.writeEndpoint(value)
+                    json(mapOf("endpoint" to value, "ok" to ok), if (ok) 200 else 500)
+                } else {
+                    json(mapOf("error" to "method not allowed"), 405)
+                }
+            }
+            path == "/shizuku" -> {
+                val result = syncListener.startShizuku()
+                json(mapOf("result" to result), 200)
+            }
+            else -> json(mapOf("error" to "not found"), 404)
         }
-        return out
+    }
+
+    private fun constantTimeEquals(provided: String, expected: String): Boolean {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val providedHash = digest.digest(provided.toByteArray(Charsets.UTF_8))
+        val expectedHash = digest.digest(expected.toByteArray(Charsets.UTF_8))
+        return MessageDigest.isEqual(providedHash, expectedHash)
     }
 
     private fun extractJsonString(json: String, key: String): String? {
-        val pattern = "\"$key\"\\s*:\\s*\"([^\"]+)\""
-        // simple regex-free extraction
         val search = "\"$key\":\""
         var idx = json.indexOf(search)
         if (idx < 0) {
@@ -270,7 +346,7 @@ class ApiServer private constructor(
             first = false
             sb.append("\"").append(escapeJson(k)).append("\":")
             when (v) {
-                null -> sb.append("null")
+                null -> sb.append("\"").append(escapeJson(v.toString())).append("\"")
                 is String -> sb.append("\"").append(escapeJson(v)).append("\"")
                 is Int, is Long -> sb.append(v)
                 is Boolean -> sb.append(v)
@@ -301,40 +377,76 @@ class ApiServer private constructor(
 
     private fun statusText(code: Int): String = when (code) {
         200 -> "OK"
-        201 -> "Created"
         400 -> "Bad Request"
         401 -> "Unauthorized"
         404 -> "Not Found"
         405 -> "Method Not Allowed"
+        429 -> "Too Many Requests"
         500 -> "Internal Server Error"
         else -> "Unknown"
     }
 
+    internal class AuthRateLimiter {
+        private val failuresByPeer = ConcurrentHashMap<String, ArrayDeque<Long>>()
+
+        fun isLimited(peerKey: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+            val failures = failuresByPeer[peerKey] ?: return false
+            synchronized(failures) {
+                prune(failures, nowMs)
+                return failures.size >= AUTH_MAX_FAILURES
+            }
+        }
+
+        fun recordFailure(peerKey: String, nowMs: Long = System.currentTimeMillis()) {
+            val failures = failuresByPeer.computeIfAbsent(peerKey) { ArrayDeque() }
+            synchronized(failures) {
+                prune(failures, nowMs)
+                failures.addLast(nowMs)
+            }
+        }
+
+        fun recordSuccess(peerKey: String) {
+            failuresByPeer.remove(peerKey)
+        }
+
+        private fun prune(failures: ArrayDeque<Long>, nowMs: Long) {
+            val cutoff = nowMs - AUTH_WINDOW_MS
+            while (failures.isNotEmpty() && failures.first() < cutoff) {
+                failures.removeFirst()
+            }
+        }
+    }
+
     companion object {
+        const val NONCE_BYTES = 32
+        const val AUTH_MAX_FAILURES = 5
+        const val AUTH_WINDOW_MS = 10_000L
+
+        fun generateSecret(): String {
+            val bytes = ByteArray(NONCE_BYTES)
+            SecureRandom().nextBytes(bytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+
         fun startIfEnabled(context: Context, listener: SyncListener) {
             val prefs: SharedPreferences = context.getSharedPreferences("deepsync_prefs", Context.MODE_PRIVATE)
             val enabled = prefs.getBoolean("api_enabled", true)
             if (!enabled) return
-            // 8795, not 8399: the lab's endpoint_sync already owns 8399, so a bind
-            // there always fails (VERIFIED 2026-12-13, EADDRINUSE).
+
             val portStr = prefs.getString("api_port", "8795")
             val port = portStr?.toIntOrNull() ?: 8795
-            // Generate a token on first run instead of running open. Stored in
-            // the app's own prefs and shown in Settings, so the proot can still
-            // be given it deliberately.
-            var token = prefs.getString("api_token", null)
-            if (token.isNullOrBlank()) {
-                val rnd = java.security.SecureRandom()
-                val bytes = ByteArray(16).also { rnd.nextBytes(it) }
-                token = bytes.joinToString("") { "%02x".format(it) }
-                prefs.edit().putString("api_token", token).apply()
-                Log.i("DeepsyncApi", "generated API token (see Settings)")
-            }
+            // Per-run secret: rotate every start and persist only so Settings
+            // and deliberate local tooling can retrieve the current value.
+            // The secret itself is never logged.
+            val secret = generateSecret()
+            prefs.edit().putString("api_token", secret).apply()
 
-            val bindLan = prefs.getBoolean("api_bind_lan", false)
-            val server = ApiServer(context, port, token, listener, bindLan)
+            // Legacy cross-UID lab clients (proot/browser) use TCP loopback.
+            // The deprecated LAN preference is ignored: there is no wildcard bind.
+            val enableTcp = prefs.getBoolean("api_tcp_loopback", true)
+            val server = ApiServer(context, port, secret, listener, enableTcp)
             if (server.start()) {
-                Log.i("DeepsyncApi", "API server started on port $port")
+                Log.i("DeepsyncApi", "API server started (tcpLoopback=$enableTcp)")
                 listener.setApiServer(server)
             }
         }

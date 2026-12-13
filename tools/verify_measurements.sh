@@ -213,6 +213,40 @@ if grep -nE 'Log\.[dwi]' \
   echo "FAIL Log.d/w/i found on SDK hot path"; fail=1
 fi
 
+# ApiServer hardening — loopback/UDS transports, per-run secret, rate limit.
+APISERVER="$ROOT/app/src/main/kotlin/dev/lab/pureshell/deepsync/ApiServer.kt"
+grep -q 'const val NONCE_BYTES = 32' "$APISERVER" || { echo "FAIL NONCE_BYTES=32 missing"; fail=1; }
+grep -q 'const val AUTH_MAX_FAILURES = 5' "$APISERVER" || { echo "FAIL AUTH_MAX_FAILURES=5 missing"; fail=1; }
+grep -q 'const val AUTH_WINDOW_MS = 10_000' "$APISERVER" || { echo "FAIL AUTH_WINDOW_MS=10_000 missing"; fail=1; }
+grep -q 'getByName("127.0.0.1")' "$APISERVER" || { echo "FAIL TCP loopback bind missing"; fail=1; }
+grep -q 'MessageDigest.isEqual' "$APISERVER" || { echo "FAIL constant-time auth compare missing"; fail=1; }
+grep -q 'LocalServerSocket(udsName)' "$APISERVER" || { echo "FAIL abstract UDS server bind missing"; fail=1; }
+grep -qE 'Namespace\.(ABSTRACT|FILESYSTEM)' "$APISERVER" "$ROOT/app/src/androidTest/java/dev/lab/pureshell/deepsync/ApiServerHardeningTest.kt" || { echo "FAIL UDS must use an explicit unix namespace"; fail=1; }
+grep -q 'pureshell.sock' "$APISERVER" || { echo "FAIL UDS socket name missing"; fail=1; }
+grep -q 'Namespace.ABSTRACT' "$ROOT/app/src/androidTest/java/dev/lab/pureshell/deepsync/ApiServerHardeningTest.kt" || { echo "FAIL UDS client must use ABSTRACT namespace"; fail=1; }
+# Threat-model honesty: the weaker abstract-namespace posture must stay documented.
+grep -qi 'abstract namespace' "$ROOT/docs/security.md" || { echo "FAIL threat model must document abstract-namespace transport"; fail=1; }
+grep -qE 'sole authentication barrier|not UID-isolated' "$ROOT/docs/security.md" || { echo "FAIL threat model must state abstract-namespace reachability/residual risk"; fail=1; }
+if grep -qE 'getExternalFilesDir|getExternalFilesDirs|externalFilesDir' "$APISERVER"; then
+  echo "FAIL UDS socket must not live in external storage"; fail=1
+fi
+grep -q 'fun secretRotatesOnRestart_oldSecretRejected' "$ROOT/app/src/androidTest/java/dev/lab/pureshell/deepsync/ApiServerHardeningTest.kt" || { echo "FAIL per-run secret rotation test missing"; fail=1; }
+if grep -qE 'getByName\("0\.0\.0\.0"\)|bindAddr = null|bindLan|api_bind_lan' "$APISERVER"; then
+  echo "FAIL wildcard/LAN bind path still present in ApiServer"; fail=1
+fi
+if grep -q 'query\["token"\]' "$APISERVER"; then
+  echo "FAIL query-string auth still present"; fail=1
+fi
+if grep -nE 'Log\.[diwe].*(\$token|\$secret|\$nonce|activeSecret)' "$APISERVER"; then
+  echo "FAIL secret interpolated into a log call"; fail=1
+fi
+APP_TEST_COUNT=$(grep -rh '@Test' "$ROOT/app/src/androidTest" 2>/dev/null | wc -l)
+if [ "$APP_TEST_COUNT" -lt 9 ]; then
+  echo "FAIL ApiServer hardening tests: found $APP_TEST_COUNT @Test, expected >= 9"; fail=1
+else
+  echo "OK   ApiServer hardening tests present ($APP_TEST_COUNT @Test)"
+fi
+
 # Docs must use the static PureShell facade, not the removed instance/Session forms.
 if grep -rqE 'PureShell\.instance|shell\.(run|runStreaming|openSession|runScript)\(|session\.onOutput' "$ROOT/docs"; then
   echo "FAIL stale documented API call found (instance/shell/session.onOutput)"; fail=1
