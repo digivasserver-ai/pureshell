@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 263 | 8,034 | `wc -l -c` |
+| `shell.c` | 929 | 30,084 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` (arm64-v8a) | 11,144 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` (arm64-v8a) | 25,216 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `lib/arm64-v8a/libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
@@ -48,12 +48,12 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 11144 | `assets/bin/sh` (arm64-v8a) |
-| 9588 | `assets/bin/armeabi-v7a/sh` |
-| 8248 | `assets/bin/x86/sh` |
-| 10568 | `assets/bin/x86_64/sh` |
+| 25216 | `assets/bin/sh` (arm64-v8a) |
+| 25672 | `assets/bin/armeabi-v7a/sh` |
+| 24296 | `assets/bin/x86/sh` |
+| 26720 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader), with the binary then growing to 11,144 bytes. Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216). Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```
@@ -61,7 +61,7 @@ Class:           ELF64
 Data:            2's complement, little endian
 Type:            DYN (Position-Independent Executable)
 Machine:         AArch64
-Entry point:     0xda8
+Entry point:     0x14e8
 Interpreter:     /system/bin/linker64
 ```
 
@@ -106,7 +106,7 @@ Interpreter:     /system/bin/linker64
 ## Verification Checklist
 
 - [x] Source measurements match declared values
-- [x] Binary matches ELF spec (AArch64 PIE, entry 0xda8)
+- [x] Binary matches ELF spec (AArch64 PIE, entry 0x14e8)
 - [x] APK contains only permitted native libraries
 - [x] Zero GPL matches in source and APK
 - [x] Provenance declaration signed and published
@@ -119,19 +119,19 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 263 8034
+# 929 30084
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 11144
+# 25216
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0xda8, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0x14e8, interpreter /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (11144/9588/8248/10568)
+# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (25216/25672/24296/26720)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

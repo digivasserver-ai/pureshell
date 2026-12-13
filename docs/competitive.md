@@ -33,12 +33,12 @@ title: Competitive Positioning — PureShell
 | **No root** | ✅ | ✅ | ✅ | ✅ (if careful) |
 | **No proot** | ✅ | ❌ (proot for Linux) | ✅ | ✅ |
 | **PTY/JNI** | ✅ Real PTY | ✅ Via Termux | ✅ | Manual |
-| **Bundled shell** | ✅ 263-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
+| **Bundled shell** | ✅ 929-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
 | **System shell** | ✅ `/system/bin/sh` | ✅ | ✅ | Manual |
 | **Verifiable artifacts** | ✅ Every claim | ❌ | ❌ | ❌ |
 | **Evidence-gated commits** | ✅ CI gate | ❌ | ❌ | ❌ |
 | **Patent declaration** | ✅ Apache-2.0 §3 | ❌ | ❌ | ❌ |
-| **Conformance transparency** | ✅ 5/18 published | ❌ | ❌ | ❌ |
+| **Conformance transparency** | ✅ 18/18 harness published | ❌ | ❌ | ❌ |
 | **Play Store safe** | ✅ No GPL, no root | ⚠️ GPL in dep | ✅ | ✅ |
 
 ## Why PureShell Wins
@@ -78,7 +78,7 @@ Competitors have **no patent strategy** or **aggressive patent portfolios** (Ter
 
 ### 5. Conformance Transparency = Honest Expectations
 
-We publish **5/18 POSIX** for the bundled shell. Not "POSIX-compliant." Not "mostly works." The failure list IS the roadmap.
+We publish the bundled shell's score on our 18-case harness: **18/18**. That is not a POSIX certification claim (no job control/globbing) and switchable system-shell mode remains the full-POSIX path.
 
 No competitor publishes their conformance gaps.
 
@@ -99,14 +99,14 @@ No competitor publishes their conformance gaps.
 
 - **Zero-config**: One Gradle line, `PureShell.init(context)`
 - **Language-agnostic**: Kotlin, Java, Flutter, React Native, WebView all call HTTP
-- **Auditable**: 263 lines shell, ~400 lines JNI, zero androidx
+- **Auditable**: 929 lines shell, ~400 lines JNI, zero androidx
 - **Defensible**: Apache-2.0 + patent grant = legal safe
 
 ## Objection Handling
 
 | Objection | Response |
 |-----------|----------|
-| "5/18 POSIX is low" | It's a *starting point*, not a claim. The shell is swappable — use `/system/bin/sh` (mksh, 18/18) for POSIX. Bundled is for control + no GPL. |
+| "Tiny shell can't be real POSIX" | It passes all 18 harness cases (quoting, vars, sequencing, pipes, redirection, substitution, arithmetic) and is still not a full POSIX shell — use `/system/bin/sh` (mksh) mode for that. Bundled is for control + no GPL. |
 | "No application filed yet" | Correct. Applications *in preparation*. Apache-2.0 §3 grant applies regardless. Prior art published. Filing is a separate step. |
 | "Why not just use Termux?" | Termux = GPLv3 + separate app dependency + proot. PureShell = Apache-2.0 + embeddable AAR + native PTY. |
 | "Too early for production" | Tagged, measured, runtime-verified on device. Open items documented (Ctrl-D, UTF-8). Not hidden. |

@@ -72,15 +72,15 @@ val response = client.get("http://localhost:8795/health",
 | **No Root** | Runs in app sandbox, no proot, no root |
 | **PTY/JNI** | Real PTY, real shell semantics |
 | **Local HTTP API** | Bearer token auth, REST endpoints |
-| **Dual Mode** | Bundled shell (263 lines) or system `/system/bin/sh` |
+| **Dual Mode** | Bundled shell (929 lines) or system `/system/bin/sh` |
 | **Patent Strategy** | Applications in preparation (Digivas Connect), Apache-2.0 §3 grant |
 
 ## Verified Artifacts
 
 | Artifact | Size | Verification |
 |----------|------|--------------|
-| `shell.c` | 263 lines / 8,034 bytes | `wc -l -c` |
-| `assets/bin/sh` | 11,144 bytes | ELF64 AArch64 PIE |
+| `shell.c` | 929 lines / 30,084 bytes | `wc -l -c` |
+| `assets/bin/sh` | 25,216 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` | 11,832 bytes | PTY/JNI bridge |
 | APK | 898 KB | `unzip -l` = no GPL |
 

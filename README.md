@@ -1,7 +1,7 @@
 # PureShell — a Digivas Connect product
 
 [![Apache-2.0 Shell](badge-apache.png)](LICENSE)
-[![5/18 Conformance](badge-conformance.png)](wiki/PURESHELL-CONFORMANCE-20261213.md)
+[![18/18 Conformance](badge-conformance.png)](wiki/PURESHELL-CONFORMANCE-20261213.md)
 [![VERIFIED](badge-verified.png)](wiki/DEVICE-STATE-VERIFY-20261230.md)
 [![PTY-Backed](badge-pty.png)](conformance/)
 [![Android Native](badge-android.png)](wiki/PROVESHELL-PROVENANCE.md)
@@ -19,30 +19,30 @@ PureShell is a terminal app that runs a small, permissively-licensed shell nativ
 
 ## Conformance — read this first
 
-The bundled shell is a ~263-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
+The bundled shell is a ~929-line shell with `cd`, `pwd`, and `exit` builtins, quoting, `$VAR`/`$?` expansion, `$((…))` arithmetic, `$(…)`/backtick substitution, assignments, `;`/`&&`/`||` sequencing, pipelines, and redirection. It is **not** a full POSIX shell (no job control or globbing) and does not claim to be one — use `/system/bin/sh` (mksh) mode for full POSIX behavior.
 
-Conformance harness (`conformance/run.py`, 18 cases):
+Conformance harness (`conformance/run.py`, 18 cases), host-compiled from `shell.c`:
 
 - host `/bin/sh` baseline: **18/18** — harness sanity check only (validates the harness, not the bundled shell)
-- bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance.
+- bundled custom shell: **18/18** — all harness cases pass; this is not a POSIX certification.
 
-The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate components. The host `/bin/sh` 18/18 is only a sanity check that the harness itself works — it is not evidence about the bundled shell beyond its own 5/18.
+The 18/18 measures the bundled shell's surface on this harness, not the terminal or the PTY layer, which are separate components.
 
-The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is the roadmap, in that order. Per-case results for the bundled shell (host `/bin/sh` passes all 18):
+Per-case results for the bundled shell (host `/bin/sh` passes all 18), reproduced 2026-12-13:
 
 | Case | Bundled | Case | Bundled |
 |------|---------|------|---------|
-| echo-basic | ✅ pass | quote-s | ❌ fail |
-| echo-empty | ✅ pass | quote-d | ❌ fail |
-| pwd | ✅ pass | arith | ❌ fail |
-| cd-root | ❌ fail | cmdsub | ❌ fail |
-| exit-0 | ✅ pass | backtick | ❌ fail |
-| semicolon | ❌ fail | empty-line | ❌ fail |
-| and | ❌ fail | external-ls | ✅ pass |
-| or | ❌ fail | — | — |
-| pipe | ❌ fail | — | — |
-| redirect | ❌ fail | — | — |
-| var | ❌ fail | — | — |
+| echo-basic | ✅ pass | quote-s | ✅ pass |
+| echo-empty | ✅ pass | quote-d | ✅ pass |
+| pwd | ✅ pass | arith | ✅ pass |
+| cd-root | ✅ pass | cmdsub | ✅ pass |
+| exit-0 | ✅ pass | backtick | ✅ pass |
+| semicolon | ✅ pass | empty-line | ✅ pass |
+| and | ✅ pass | external-ls | ✅ pass |
+| or | ✅ pass | — | — |
+| pipe | ✅ pass | — | — |
+| redirect | ✅ pass | — | — |
+| var | ✅ pass | — | — |
 
 Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo). Source record: `wiki/PURESHELL-CONFORMANCE-20261213.md` in `digivasserver-ai/dev-lab-memory` at `bf1b7f40b`.
 
@@ -66,7 +66,7 @@ Built, installed, and running on a physical SM-S721B (r12s) whose build reports 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 8,034 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 30,084 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 
