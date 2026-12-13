@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 201 | 4,841 | `wc -l -c` |
+| `shell.c` | 201 | 4,897 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -64,7 +64,7 @@ Interpreter:     /system/bin/linker64
 
 **Scope:** Covers `shell.c` only. PTY/JNI layer and Kotlin terminal are separately sourced.
 
-**Patent Declaration:** Digivas Connect owns patent(s) covering the PureShell PTY/JNI architecture and shell embedding architecture. Apache-2.0 Section 3 grants users a perpetual, worldwide, royalty-free patent license.
+**Patent Declaration:** Digivas Connect is preparing patent applications covering the PureShell PTY/JNI architecture and shell embedding architecture. **No application has been filed** as of 2026-12-13 and no application number exists, so "patent pending" is not claimed. Apache-2.0 Section 3 grants a perpetual, worldwide, royalty-free patent license for claims necessarily infringed by the Work.
 
 ## Open Items (Documented, Not Hidden)
 
@@ -86,7 +86,7 @@ Interpreter:     /system/bin/linker64
 
 **License Grant:** Apache-2.0 Section 3 → perpetual, worldwide, royalty-free patent license to all users.
 
-**Patent Pending:** US Provisional Application No. TBD, filed 2026-12-13.
+**Patent status:** Applications in preparation — **not yet filed**, no application number exists. 'Patent pending' is not claimed.
 
 ## Verification Checklist
 
@@ -104,7 +104,7 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 201 4841
+# 201 4897
 
 # Binary
 wc -c app/src/main/assets/bin/sh
@@ -127,7 +127,7 @@ git ls-remote --tags origin | grep v1.2.0-rc3
 # 32c34cc
 
 # Patent notice
-grep -r "PATENT PENDING" app/src/main/
+grep -r "PATENT APPLICATION IN PREPARATION" app/src/main/
 # Found in shell.c, ptyjni.c, PtyNative.kt, check_evidence.sh
 ```
 EOF

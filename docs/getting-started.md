@@ -34,7 +34,7 @@ All claims are verifiable at frozen tag `v1.2.0-rc3` (`32c34cc`):
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 201 lines / 4,841 bytes
+# 201 lines / 4,897 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh

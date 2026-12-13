@@ -79,7 +79,7 @@ val response = client.get("http://localhost:8795/health",
 
 | Artifact | Size | Verification |
 |----------|------|--------------|
-| `shell.c` | 201 lines / 4,841 bytes | `wc -l -c` |
+| `shell.c` | 201 lines / 4,897 bytes | `wc -l -c` |
 | `assets/bin/sh` | 10,256 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` | 11,832 bytes | PTY/JNI bridge |
 | APK | 898 KB | `unzip -l` = no GPL |
@@ -99,7 +99,7 @@ val response = client.get("http://localhost:8795/health",
 
 Apache License 2.0 — see [LICENSE](../LICENSE)
 
-**Patent Rights:** PureShell is covered by patent(s) owned by Digivas Connect. The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
+**Patent Rights:** Patent applications for PureShell are in preparation by Digivas Connect (not yet filed; no application number exists). The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
 
 ## Links
 

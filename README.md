@@ -50,7 +50,7 @@ Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in
 
 Apache License 2.0 (see `LICENSE`). No GPL userland is bundled in the current build; no GPL libraries are mapped in system-shell mode. Bundled mode loads whatever is bundled — re-run the `unzip -l` and `/proc/PID/maps` checks whenever the userland changes. Provenance and the signed author declaration: `provenance/PROVENANCE-SHELL.md`.
 
-**Patent Rights:** PureShell is covered by patent(s) owned by Digivas Connect. The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
+**Patent status:** Patent applications for the PTY/JNI embedding architecture are in preparation by Digivas Connect and have **not been filed** — no application number exists yet, so "patent pending" is not claimed. The Apache-2.0 license includes an explicit patent grant (Section 3) for claims necessarily infringed by the Work.
 
 ## Pin
 
@@ -66,7 +66,7 @@ Built, installed, and running on a physical SM-S721B (r12s) whose build reports 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 4,841 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 4,897 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 

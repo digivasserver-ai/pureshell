@@ -108,7 +108,7 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 
 | Artifact | Command | Expected |
 |----------|---------|----------|
-| Source | `wc -l -c shell.c` | 201 / 4841 |
+| Source | `wc -l -c shell.c` | 201 / 4897 |
 | Binary | `wc -c assets/bin/sh` | 10256 |
 | ELF | `readelf -h` | ELF64 AArch64 PIE |
 | APK | `unzip -l` | 2 native libs |
@@ -130,7 +130,7 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 201 4841
+# 201 4897
 
 # Binary
 wc -c app/src/main/assets/bin/sh

@@ -2,7 +2,7 @@
 
 ## What an artifact check can establish (VERIFIED 2026-12-13)
 
-- `wc -l -c app/src/main/c/shell.c` -> **201 lines**, **4,841 bytes**.
+- `wc -l -c app/src/main/c/shell.c` -> **201 lines**, **4,897 bytes**.
 - **Built binary**: `assets/bin/sh` = **10,256 bytes** (AArch64 PIE, entry 0xcf8, interpreter `/system/bin/linker64`)
 - Its own header says: "PureShell - tiny shell for Android / Apache License 2.0 /
   A minimal shell built for the Digivas Connect project. Reads commands from stdin,
@@ -44,12 +44,12 @@ with AI assistance under my direction. No shell source was consulted as a refere
 during implementation, and no code was copied. General knowledge of POSIX shell
 behaviour and of fork/exec/waitpid programming informed the implementation.
 
-**Patent Declaration:** Digivas Connect owns patent(s) covering the PureShell PTY/JNI architecture and shell embedding architecture. The Apache-2.0 license (Section 3) grants users a perpetual, worldwide, royalty-free patent license.
+**Patent Declaration:** Digivas Connect is preparing patent applications covering the PureShell PTY/JNI architecture and shell embedding architecture. **No application has been filed** as of 2026-12-13 and no application number exists, so "patent pending" is not claimed. The Apache-2.0 license (Section 3) grants users a perpetual, worldwide, royalty-free patent license for claims necessarily infringed by the Work.
 
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 
-This declaration supplements the artifact-checkable facts above (201 lines; 4,841 bytes
+This declaration supplements the artifact-checkable facts above (201 lines; 4,897 bytes
 source size; 10,256 bytes binary size; no third-party copyright headers or copied
 identifiers; built locally with Android clang). It does not claim that no shell source
 exists in any model training corpus; it claims only what was consulted as a reference

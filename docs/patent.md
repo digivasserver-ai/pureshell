@@ -7,7 +7,7 @@ title: Patent — PureShell
 
 ## Status
 
-**Patent Pending** — US Provisional Application No. TBD, filed 2026-12-13
+**Patent applications in preparation — NOT YET FILED.** No application number exists yet, so "patent pending" is **not** claimed anywhere in this project. Three provisional drafts were prepared 2026-12-13 in `/root/patent/provisional/` (lab-side); filing is a separate step that has not yet occurred. (Earlier revisions of this page said "filed" — that was inaccurate and has been corrected.)
 
 **Owner:** Digivas Connect (Jean-Pierre Van Der Schyff)
 
@@ -47,14 +47,14 @@ The Apache-2.0 Section 3 patent grant covers:
 
 **Condition:** The grant applies only to patent claims necessarily infringed by the Work itself, not to modifications or combinations with other works.
 
-## Patent Pending Notice
+## Pre-filing notice in source files
 
-All core source files carry the patent pending notice:
+Core source files carry a pre-filing notice (deliberately **not** "patent pending" marking, since no application is on file):
 
 ```c
-// PATENT PENDING: Evidence-gated PTY/JNI shell embedding architecture
+// PATENT APPLICATION IN PREPARATION (NOT YET FILED): Evidence-gated PTY/JNI shell embedding architecture
 // Patent owner: Digivas Connect
-// US Provisional Application No. TBD
+// No application number yet - provisionals in preparation
 ```
 
 Files marked:
@@ -63,9 +63,9 @@ Files marked:
 - `app/src/main/java/dev/lab/pureshell/PtyNative.kt`
 - `check_evidence.sh` (evidence-gated commit system)
 
-## Provisional Applications Filed
+## Provisional applications in preparation (not yet filed)
 
-Three provisional applications prepared (filed 2026-12-13):
+Three provisional drafts prepared 2026-12-13 — **none has been filed**; there is no application number, receipt, or priority date yet:
 
 1. **Evidence-Gated AI-Assisted Development Workflow** — Automated evidence gates + human declaration
 2. **Provenance Declaration System for AI-Assisted Code** — Structured declaration format with verifiable measurements
@@ -94,9 +94,8 @@ This is the same model used by Mozilla, Google, and other major open source proj
 ## Commercial Implications
 
 ### For Embedders
-- No patent risk when embedding PureShell
-- Apache-2.0 + patent grant = commercial safe
-- No GPL contamination risk
+- Apache-2.0 covers copyright *and* grants a patent license for claims necessarily infringed by the Work itself (§3) — it is not a guarantee against third-party patents, combination claims, or patents outside the Work
+- No GPL contamination risk in the shipped APK (verified by `unzip -l`)
 
 ### For Competitors
 - Cannot patent the same architecture (prior art established)
@@ -131,8 +130,12 @@ This is the same model used by Mozilla, Google, and other major open source proj
 | MIT | ✅ | Compatible |
 | BSD-3-Clause | ✅ | Compatible |
 | GPL-3.0 | ❌ | Incompatible (copyleft) |
-| LGPL-2.1 | ⚠️ | Requires dynamic linking |
+| LGPL-2.1 | ⚠️ | Relinking obligations if statically linked; Apache-2.0 code may be combined under stated conditions — take license advice for your case |
 | Proprietary | ✅ | Can embed in proprietary apps |
+
+## Novelty caveat (read before relying on any of the above)
+
+PTY + fork/exec + ioctl via JNI is a well-trodden path (Termux and many terminal emulators do the same). The drafts' value therefore depends entirely on claim drafting against that prior art, which counsel has not yet assessed — "cannot patent the same architecture" cuts both ways, against others *and* against any overly broad claim here. The three evidence-gated workflow provisionals are a different subject matter from the shell architecture, face §101 (Alice) scrutiny for workflow/software claims, and need their own drafting; they are inventoried on this page, not part of the shell claims.
 
 ## Resources
 
