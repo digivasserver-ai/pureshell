@@ -1,0 +1,33 @@
+# PureShell — a Digivas Connect product
+
+A Linux shell on Android with no proot and no emulation. A Digivas Connect product.
+
+PureShell is a terminal app that runs a small, permissively-licensed shell natively on the Android kernel, inside the app sandbox. The PTY/JNI plumbing is shell-agnostic: the bundled userland is one option; Android's own `/system/bin/sh` (mksh) is another, through the identical PTY path.
+
+> ELF is a binary container format (System V ABI), not a language. On Android, the kernel runs `/system/bin/linker64` as the interpreter for dynamically linked ELF binaries — which is why the shell process appears as `linker64 …/bin/sh` in `ps`. See `provenance/PROVENANCE-SHELL.md`.
+
+## Conformance — read this first
+
+The bundled shell is a ~192-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
+
+Conformance harness (`conformance/run.py`, 18 cases):
+
+- host `/bin/sh` baseline: **18/18** — harness validated
+- bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance
+
+The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is published in the lab memory wiki (`PURESHELL-CONFORMANCE-20261213.md`) and is the roadmap, in that order.
+
+## Licensing
+
+Apache License 2.0 (see `LICENSE`). No GPL userland is bundled in the current build; no GPL libraries are mapped in system-shell mode. Bundled mode loads whatever is bundled — re-run the `unzip -l` and `/proc/PID/maps` checks whenever the userland changes. Provenance and the signed author declaration: `provenance/PROVENANCE-SHELL.md`.
+
+## Pin
+
+Checkable at tag `v1.2.0-rc1` in both repositories:
+
+- this repo (`digivasserver-ai/pureshell`): `2716398`
+- lab memory (`digivasserver-ai/dev-lab-memory`): `03857b278`
+
+## Status
+
+Built, installed, and running on a physical SM-S721B (r12s), Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: author declaration signature line (handle disclosed), four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet.
