@@ -36,7 +36,7 @@ author declaration addresses, and why the size argument is an indicator, not pro
 
 ## Author declaration (2026-12-13)
 
-I, the maintainer operating as digivasserver-ai (Digivas Connect), declare on
+I, Jean-Pierre Van Der Schyff, operating as digivasserver-ai (Digivas Connect), declare on
 2026-12-13 that I directed the creation of `shell.c`; the implementation was produced
 with AI assistance under my direction. No shell source was consulted as a reference
 during implementation, and no code was copied. General knowledge of POSIX shell
