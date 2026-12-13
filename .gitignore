@@ -3,3 +3,6 @@ build/
 local.properties
 *.bak*
 *.tmp
+.kotlin/
+app/src/main/prebuilt/
+app/src/main/assets/bin/
