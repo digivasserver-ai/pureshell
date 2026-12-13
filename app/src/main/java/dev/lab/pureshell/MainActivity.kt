@@ -1,0 +1,118 @@
+package dev.lab.pureshell
+
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.view.inputmethod.InputMethodManager
+
+class MainActivity : Activity(), TerminalView.Listener {
+
+    private lateinit var tv: TerminalView
+    private lateinit var status: TextView
+    private var session: ShellSession? = null
+
+    private val debugInputReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ACTION_DEBUG_INPUT) return
+            val line = intent.getStringExtra("line") ?: return
+            session?.input(line + "\n")
+        }
+    }
+
+    companion object {
+        const val ACTION_DEBUG_INPUT = "com.digivas.deepsync.pureshell.DEBUG_INPUT"
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        registerReceiver(debugInputReceiver, IntentFilter(ACTION_DEBUG_INPUT), Context.RECEIVER_EXPORTED)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        status = TextView(this).apply {
+            text = "starting…"
+            textSize = 11f
+            setPadding(8, 4, 8, 4)
+            setBackgroundColor(0xFF1A1A1A.toInt())
+            setTextColor(0xFF9CDCFE.toInt())
+        }
+        root.addView(status)
+
+        tv = TerminalView(this)
+        tv.textSizePx = resources.displayMetrics.density * 15f
+        tv.listener = this
+        root.addView(tv, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        setContentView(root)
+        // Two userlands, one pty path: "system" = Android's own mksh + toybox
+        // (permissive, nothing GPL loaded), "bundled" = the packaged BusyBox.
+        val mode = getSharedPreferences("deepsync_prefs", MODE_PRIVATE)
+            .getString("shell_mode", "bundled")
+        startSession(if (mode == "system") "/system/bin/sh" else null)
+    }
+
+    private fun startSession(shellPath: String? = null) {
+        try { java.io.File(applicationContext.filesDir, "last_exit.txt").delete() } catch (_: Exception) {}
+        session?.stop()
+        session = null
+        val rows = tv.rowsForLayout()
+        val cols = tv.colsForLayout()
+        session = ShellSession(this,
+            onUpdate = { runOnUiThread { tv.invalidate() } },
+            onExit = { code, sig ->
+                runOnUiThread {
+                    val how = if (sig != 0) "signal $sig" else "exit $code"
+                    status.text = "EXIT code=$code sig=$sig spawnRc=${session?.spawnRc}"
+                    try { java.io.File(applicationContext.filesDir, "last_exit.txt").writeText("code=$code sig=$sig spawnRc=${session?.spawnRc}\n") } catch (_: Exception) {}
+                }
+            }
+        )
+        try {
+            session!!.start(rows, cols, shellPath)
+            tv.attach(session!!.emu)
+            status.text = "shell: $rows x $cols  ·  no proot, no ptrace rc=${session?.spawnRc}"
+            tv.requestFocus()
+        } catch (t: Throwable) {
+            status.text = "failed to start: ${t.message}"
+        }
+    }
+
+    override fun onInput(bytes: ByteArray) {
+        session?.input(bytes)
+    }
+
+    override fun onSizeChanged(cols: Int, rows: Int) {
+        session?.resize(rows, cols)
+        if (session?.isRunning == true) {
+            status.text = "shell: $rows x $cols  ·  no proot, no ptrace"
+        }
+    }
+
+    override fun onBackPressed() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(tv.windowToken, 0)
+        if (session?.isRunning == true) {
+            session?.input("\u0003")
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(debugInputReceiver)
+        session?.stop()
+        super.onDestroy()
+    }
+}
