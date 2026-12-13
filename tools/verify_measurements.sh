@@ -64,5 +64,34 @@ if grep -rn 'filed 2026\|Provisionals filed\|priority date set\|PATENT PENDING' 
   echo "DRIFT: false patent status claim reintroduced"; fail=1
 fi
 
+# Config drift guard — docs must match build.gradle.kts
+# minSdk: docs/getting-started.md says "API 26+", build must have minSdk = 26
+DOC_MINSDK=$(grep -oP 'API \K[0-9]+' "$ROOT/docs/getting-started.md" | head -1)
+APP_MINSDK=$(grep -oP 'minSdk\s*=\s*\K[0-9]+' "$ROOT/app/build.gradle.kts" | head -1)
+SDK_MINSDK=$(grep -oP 'minSdk\s*=\s*\K[0-9]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1)
+check "docs minSdk" "$DOC_MINSDK" "26"
+check "app minSdk" "$APP_MINSDK" "26"
+check "sdk minSdk" "$SDK_MINSDK" "26"
+
+# targetSdk must be 36 in both
+APP_TARGETSDK=$(grep -oP 'targetSdk\s*=\s*\K[0-9]+' "$ROOT/app/build.gradle.kts" | head -1)
+SDK_TARGETSDK=$(grep -oP 'targetSdk\s*=\s*\K[0-9]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1)
+check "app targetSdk" "$APP_TARGETSDK" "36"
+check "sdk targetSdk" "$SDK_TARGETSDK" "36"
+
+# compileSdk must be 36 in both
+APP_COMPILESDK=$(grep -oP 'compileSdk\s*=\s*\K[0-9]+' "$ROOT/app/build.gradle.kts" | head -1)
+SDK_COMPILESDK=$(grep -oP 'compileSdk\s*=\s*\K[0-9]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1)
+check "app compileSdk" "$APP_COMPILESDK" "36"
+check "sdk compileSdk" "$SDK_COMPILESDK" "36"
+
+# targetSdk must NOT be nested in testOptions (would be silently ignored)
+if grep -q 'testOptions' "$ROOT/app/build.gradle.kts" && grep -A2 'testOptions' "$ROOT/app/build.gradle.kts" | grep -q 'targetSdk'; then
+  echo "FAIL app/build.gradle.kts: targetSdk nested in testOptions (silently ignored)"; fail=1
+fi
+if grep -q 'testOptions' "$ROOT/pureshell-sdk/build.gradle.kts" && grep -A2 'testOptions' "$ROOT/pureshell-sdk/build.gradle.kts" | grep -q 'targetSdk'; then
+  echo "FAIL pureshell-sdk/build.gradle.kts: targetSdk nested in testOptions (silently ignored)"; fail=1
+fi
+
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"
 exit "$fail"
