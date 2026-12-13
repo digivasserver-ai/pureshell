@@ -45,6 +45,15 @@ Checkable at tag `v1.2.0-rc1` in both repositories:
 
 Built, installed, and running on a physical SM-S721B (r12s), Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: author declaration signature line (handle disclosed), four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet.
 
+### Build Artifacts
+
+- **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
+- **Native C shell**: 4,379 bytes (`shell.c`) — Apache 2.0 licensed
+- **PTY library**: 11,832 bytes (`libptyjni.so`)
+- **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
+
+Cross-compiled binaries targeting `aarch64-linux-android` use `/system/bin/linker64` and Bionic libc.
+
 ## Development Capabilities
 
 The PureShell environment includes **C compilers** available on-demand:
