@@ -23,10 +23,10 @@ The bundled shell is a ~192-line fork/execvp/waitpid loop with `cd`, `pwd`, and 
 
 Conformance harness (`conformance/run.py`, 18 cases):
 
-- host `/bin/sh` baseline: **18/18** — harness validated
+- host `/bin/sh` baseline: **18/18** — harness sanity check only (validates the harness, not the bundled shell)
 - bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance.
 
-The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate components. The harness itself is validated by the host `/bin/sh` baseline at 18/18.
+The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate components. The host `/bin/sh` 18/18 is only a sanity check that the harness itself works — it is not evidence about the bundled shell beyond its own 5/18.
 
 The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is the roadmap, in that order. Per-case results for the bundled shell (host `/bin/sh` passes all 18):
 
