@@ -44,7 +44,7 @@ The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substi
 | redirect | ❌ fail | — | — |
 | var | ❌ fail | — | — |
 
-Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo).
+Reproduce: `python3 conformance/run.py <shell> <label>` (`conformance/run.py` in this repo). Source record: `wiki/PURESHELL-CONFORMANCE-20261213.md` in `digivasserver-ai/dev-lab-memory` at `bf1b7f40b`.
 
 ## Licensing & IP
 
