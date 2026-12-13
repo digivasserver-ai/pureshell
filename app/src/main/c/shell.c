@@ -10,7 +10,8 @@
  * Reads commands from stdin, executes built-ins or external programs via fork/execvp/waitpid.
  * Supports: quoting, $VAR/$? expansion, $(( arithmetic )), $(...) and
  * backtick substitution, assignments, ; && || sequencing, pipelines,
- * and > >> < 2> 2>> redirection. Not a full POSIX shell.
+ * and > >> < 2> 2>> redirection. Kernel/process tooling builtins:
+ * uname, ps (via /proc), kill, sysctl. Not a full POSIX shell.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -25,6 +26,8 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <ctype.h>
+#include <dirent.h>
+#include <sys/utsname.h>
 
 #define MAX_LINE 4096
 #define MAX_ARGS 128
@@ -472,14 +475,255 @@ static int sh_exit(char **args) {
     exit(code);
 }
 
-static const char *builtin_str[] = {"cd", "pwd", "exit"};
+/* ---- kernel / process tooling builtins ---------------------------------- */
 
-static int (*builtin_func[])(char **) = {&sh_cd, &sh_pwd, &sh_exit};
+static int sh_uname(char **args) {
+    struct utsname u;
+    if (uname(&u) != 0) {
+        perror("uname");
+        return 1;
+    }
+    int want_s = 0, want_n = 0, want_r = 0, want_v = 0, want_m = 0, want_all = 0;
+    int any = 0;
+    for (int i = 1; args[i]; i++) {
+        if (args[i][0] != '-') {
+            fprintf(stderr, "uname: unsupported operand: %s\n", args[i]);
+            return 1;
+        }
+        any = 1;
+        for (const char *p = args[i] + 1; *p; p++) {
+            switch (*p) {
+                case 'a': want_all = 1; break;
+                case 's': want_s = 1; break;
+                case 'n': want_n = 1; break;
+                case 'r': want_r = 1; break;
+                case 'v': want_v = 1; break;
+                case 'm': case 'p': want_m = 1; break;
+                case 'o': want_s = 1; break;
+                case 'i': want_m = 1; break;
+                default:
+                    fprintf(stderr, "uname: invalid option -- '%c'\n", *p);
+                    return 1;
+            }
+        }
+    }
+    if (!any || want_s) printf("%s\n", u.sysname);
+    if (want_all) {
+        /* -a printed after -s above would duplicate; handle the common
+         * pure "-a" case by printing the full line instead. */
+        if (!want_s && !want_n && !want_r && !want_v && !want_m) {
+            printf("%s %s %s %s %s\n", u.sysname, u.nodename, u.release, u.version, u.machine);
+        }
+        return 0;
+    }
+    if (want_n) printf("%s\n", u.nodename);
+    if (want_r) printf("%s\n", u.release);
+    if (want_v) printf("%s\n", u.version);
+    if (want_m) printf("%s\n", u.machine);
+    return 0;
+}
+
+static int cmp_int(const void *a, const void *b) {
+    int x = *(const int *)a, y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+
+static int sh_ps(char **args) {
+    const char *filter = NULL;
+    for (int i = 1; args[i]; i++) {
+        if (strcmp(args[i], "-e") == 0 || strcmp(args[i], "-A") == 0 ||
+            strcmp(args[i], "aux") == 0) {
+            continue;
+        }
+        if (args[i][0] == '-') {
+            fprintf(stderr, "ps: unsupported option: %s\n", args[i]);
+            return 1;
+        }
+        filter = args[i];
+    }
+
+    DIR *dir = opendir("/proc");
+    if (!dir) {
+        perror("ps: /proc");
+        return 1;
+    }
+    int *pids = NULL;
+    int npids = 0, cap = 0;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL) {
+        if (!isdigit((unsigned char)ent->d_name[0])) continue;
+        int pid = atoi(ent->d_name);
+        if (pid <= 0) continue;
+        if (npids >= cap) {
+            cap = cap ? cap * 2 : 64;
+            pids = realloc(pids, sizeof(int) * (size_t)cap);
+            if (!pids) _exit(EXIT_FAILURE);
+        }
+        pids[npids++] = pid;
+    }
+    closedir(dir);
+    qsort(pids, (size_t)npids, sizeof(int), cmp_int);
+
+    printf("PID PPID STATE COMMAND\n");
+    int rc = 0;
+    for (int i = 0; i < npids; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%d/stat", pids[i]);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        char buf[1024];
+        size_t got = fread(buf, 1, sizeof(buf) - 1, f);
+        fclose(f);
+        if (got == 0) continue;
+        buf[got] = '\0';
+        char *open_paren = strchr(buf, '(');
+        char *close_paren = strrchr(buf, ')');
+        if (!open_paren || !close_paren || close_paren <= open_paren + 1) continue;
+        *close_paren = '\0';
+        char comm[128];
+        size_t clen = (size_t)(close_paren - open_paren - 1);
+        if (clen >= sizeof(comm)) clen = sizeof(comm) - 1;
+        memcpy(comm, open_paren + 1, clen);
+        comm[clen] = '\0';
+        char state = '?';
+        int ppid = 0;
+        if (sscanf(close_paren + 1, " %c %d", &state, &ppid) != 2) continue;
+        if (filter && !strstr(comm, filter)) continue;
+        printf("%d %d %c %s\n", pids[i], ppid, state, comm);
+    }
+    free(pids);
+    return rc;
+}
+
+static const struct { const char *name; int sig; } signal_names[] = {
+    {"HUP", SIGHUP}, {"INT", SIGINT}, {"QUIT", SIGQUIT}, {"ILL", SIGILL},
+    {"TRAP", SIGTRAP}, {"ABRT", SIGABRT}, {"BUS", SIGBUS}, {"FPE", SIGFPE},
+    {"KILL", SIGKILL}, {"USR1", SIGUSR1}, {"SEGV", SIGSEGV}, {"USR2", SIGUSR2},
+    {"PIPE", SIGPIPE}, {"ALRM", SIGALRM}, {"TERM", SIGTERM},
+};
+
+static int parse_signal(const char *text) {
+    if (!text || !*text) return -1;
+    if (isdigit((unsigned char)text[0]) || (text[0] == '-' && isdigit((unsigned char)text[1]))) {
+        return atoi(text);
+    }
+    const char *name = text;
+    if (strncmp(name, "SIG", 3) == 0) name += 3;
+    for (size_t i = 0; i < sizeof(signal_names) / sizeof(signal_names[0]); i++) {
+        if (strcmp(name, signal_names[i].name) == 0) return signal_names[i].sig;
+    }
+    return -1;
+}
+
+static int sh_kill(char **args) {
+    int sig = SIGTERM;
+    int i = 1;
+    if (args[1] && strcmp(args[1], "-l") == 0) {
+        for (size_t k = 0; k < sizeof(signal_names) / sizeof(signal_names[0]); k++) {
+            printf("%d %s\n", signal_names[k].sig, signal_names[k].name);
+        }
+        return 0;
+    }
+    if (args[1] && args[1][0] == '-' && args[1][1]) {
+        sig = parse_signal(args[1] + 1);
+        if (sig < 0) {
+            fprintf(stderr, "kill: unknown signal: %s\n", args[1]);
+            return 1;
+        }
+        i = 2;
+    }
+    if (!args[i]) {
+        fprintf(stderr, "usage: kill [-signal] pid...\n");
+        return 2;
+    }
+    int rc = 0;
+    for (; args[i]; i++) {
+        char *end = NULL;
+        long pid = strtol(args[i], &end, 10);
+        if (!end || *end != '\0' || pid <= 0) {
+            fprintf(stderr, "kill: invalid pid: %s\n", args[i]);
+            rc = 1;
+            continue;
+        }
+        if (kill((pid_t)pid, sig) != 0) {
+            fprintf(stderr, "kill: %ld: %s\n", pid, strerror(errno));
+            rc = 1;
+        }
+    }
+    return rc;
+}
+
+static int sh_sysctl(char **args) {
+    int quiet = 0;
+    int start = 1;
+    if (args[1] && strcmp(args[1], "-n") == 0) {
+        quiet = 1;
+        start = 2;
+    }
+    if (!args[start]) {
+        fprintf(stderr, "usage: sysctl [-n] key [key=value ...]\n");
+        return 2;
+    }
+    int rc = 0;
+    for (int i = start; args[i]; i++) {
+        char *eq = strchr(args[i], '=');
+        char keybuf[256];
+        const char *key = args[i];
+        if (eq) {
+            size_t klen = (size_t)(eq - args[i]);
+            if (klen >= sizeof(keybuf)) klen = sizeof(keybuf) - 1;
+            memcpy(keybuf, args[i], klen);
+            keybuf[klen] = '\0';
+            key = keybuf;
+        }
+        char path[512];
+        snprintf(path, sizeof(path), "/proc/sys/");
+        for (size_t j = 0; key[j] && j < sizeof(path) - 10; j++) {
+            size_t len = strlen(path);
+            path[len] = (key[j] == '.') ? '/' : key[j];
+            path[len + 1] = '\0';
+        }
+        if (eq) {
+            FILE *f = fopen(path, "w");
+            if (!f) {
+                fprintf(stderr, "sysctl: %s: %s\n", key, strerror(errno));
+                rc = 1;
+                continue;
+            }
+            fputs(eq + 1, f);
+            if (fclose(f) != 0) {
+                fprintf(stderr, "sysctl: %s: %s\n", key, strerror(errno));
+                rc = 1;
+            }
+            continue;
+        }
+        FILE *f = fopen(path, "r");
+        if (!f) {
+            fprintf(stderr, "sysctl: %s: %s\n", key, strerror(errno));
+            rc = 1;
+            continue;
+        }
+        char buf[1024];
+        size_t got = fread(buf, 1, sizeof(buf) - 1, f);
+        fclose(f);
+        buf[got] = '\0';
+        while (got > 0 && (buf[got - 1] == '\n' || buf[got - 1] == '\r')) buf[--got] = '\0';
+        if (quiet) printf("%s\n", buf);
+        else printf("%s = %s\n", key, buf);
+    }
+    return rc;
+}
+
+static const char *builtin_str[] = {"cd", "pwd", "exit", "uname", "ps", "kill", "sysctl"};
+
+static int (*builtin_func[])(char **) = {
+    &sh_cd, &sh_pwd, &sh_exit, &sh_uname, &sh_ps, &sh_kill, &sh_sysctl
+};
 
 static int find_builtin(const char *name) {
     if (!name) return -1;
-    for (int i = 0; i < 3; i++) {
-        if (strcmp(name, builtin_str[i]) == 0) return i;
+    for (size_t i = 0; i < sizeof(builtin_str) / sizeof(builtin_str[0]); i++) {
+        if (strcmp(name, builtin_str[i]) == 0) return (int)i;
     }
     return -1;
 }

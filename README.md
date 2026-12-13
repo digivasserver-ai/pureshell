@@ -19,7 +19,7 @@ PureShell is a terminal app that runs a small, permissively-licensed shell nativ
 
 ## Conformance — read this first
 
-The bundled shell is a ~929-line shell with `cd`, `pwd`, and `exit` builtins, quoting, `$VAR`/`$?` expansion, `$((…))` arithmetic, `$(…)`/backtick substitution, assignments, `;`/`&&`/`||` sequencing, pipelines, and redirection. It is **not** a full POSIX shell (no job control or globbing) and does not claim to be one — use `/system/bin/sh` (mksh) mode for full POSIX behavior.
+The bundled shell is a ~1173-line shell with `cd`, `pwd`, and `exit` builtins plus kernel/process tooling (`uname`, `ps` via `/proc`, `kill`, `sysctl`), quoting, `$VAR`/`$?` expansion, `$((…))` arithmetic, `$(…)`/backtick substitution, assignments, `;`/`&&`/`||` sequencing, pipelines, and redirection. It is **not** a full POSIX shell (no job control or globbing) and does not claim to be one — use `/system/bin/sh` (mksh) mode for full POSIX behavior.
 
 Conformance harness (`conformance/run.py`, 18 cases), host-compiled from `shell.c`:
 
@@ -66,7 +66,7 @@ Built, installed, and running on a physical SM-S721B (r12s) whose build reports 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 30,084 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 38,178 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 

@@ -33,7 +33,7 @@ title: Competitive Positioning — PureShell
 | **No root** | ✅ | ✅ | ✅ | ✅ (if careful) |
 | **No proot** | ✅ | ❌ (proot for Linux) | ✅ | ✅ |
 | **PTY/JNI** | ✅ Real PTY | ✅ Via Termux | ✅ | Manual |
-| **Bundled shell** | ✅ 929-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
+| **Bundled shell** | ✅ 1173-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
 | **System shell** | ✅ `/system/bin/sh` | ✅ | ✅ | Manual |
 | **Verifiable artifacts** | ✅ Every claim | ❌ | ❌ | ❌ |
 | **Evidence-gated commits** | ✅ CI gate | ❌ | ❌ | ❌ |
@@ -99,7 +99,7 @@ No competitor publishes their conformance gaps.
 
 - **Zero-config**: One Gradle line, `PureShell.init(context)`
 - **Language-agnostic**: Kotlin, Java, Flutter, React Native, WebView all call HTTP
-- **Auditable**: 929 lines shell, ~400 lines JNI, zero androidx
+- **Auditable**: 1173 lines shell, ~400 lines JNI, zero androidx
 - **Defensible**: Apache-2.0 + patent grant = legal safe
 
 ## Objection Handling
