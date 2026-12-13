@@ -2,22 +2,22 @@
 
 ## What an artifact check can establish (VERIFIED 2026-12-13)
 
-- `wc -l -c app/src/main/c/shell.c` -> **201 lines**, **4,897 bytes**.
-- **Built binary**: `assets/bin/sh` = **10,256 bytes** (AArch64 PIE, entry 0xcf8, interpreter `/system/bin/linker64`)
+- `wc -l -c app/src/main/c/shell.c` -> **263 lines**, **8,034 bytes**.
+- **Built binary**: `assets/bin/sh` = **11,144 bytes** (AArch64 PIE, entry 0xda8, interpreter `/system/bin/linker64`)
 - Its own header says: "PureShell - tiny shell for Android / Apache License 2.0 /
   A minimal shell built for the Digivas Connect project. Reads commands from stdin,
   executes built-ins or external programs via fork/execvp/waitpid."
 - `grep -nEi 'copyright|busybox|toybox|mksh|dash|ash|SPDX' shell.c` -> only the license line;
   **no third-party copyright header and no copied identifiers**.
 - `/root/pureshell/LICENSE` is Apache License 2.0.
-- The shipped binary (`assets/bin/sh`, 10,256 bytes) was built locally: `readelf -h`
+- The shipped binary (`assets/bin/sh`, 11,144 bytes) was built locally: `readelf -h`
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
-- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) but not the compiled binary (still 10,256 bytes) because comment text is not emitted.
+- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes. Current measurements above are after both steps.
 
 ## What that does and does not prove
 
 It proves the binary is not stock BusyBox and that the source carries no third-party
-notice. A 201-line shell with cd/exit and a fork/execvp/waitpid loop is also structurally
+notice. A 263-line shell with cd/exit and a fork/execvp/waitpid loop is also structurally
 incompatible with being a stripped BusyBox derivative (BusyBox's ash is tens of thousands
 of lines) - a strong indicator, still not proof.
 
@@ -28,10 +28,10 @@ while writing it is a question only the author can answer.
 
 - [ ] Statement of what sources, if any, were consulted, and under what terms.
 
-## On the 201-line argument
+## On the 263-line argument
 
-The 201-line size cannot contain BusyBox's ash source (on the order of 40,000 lines): there is
-no mechanism by which that code fits. The only derivative paths left are a 201-line
+The 263-line size cannot contain BusyBox's ash source (on the order of 40,000 lines): there is
+no mechanism by which that code fits. The only derivative paths left are a 263-line
 reimplementation written after reading some shell's source (derivative in spirit, not in
 bytes) or a reimplementation of another small shell - which is exactly what the pending
 author declaration addresses, and why the size argument is an indicator, not proof.
@@ -49,8 +49,8 @@ behaviour and of fork/exec/waitpid programming informed the implementation.
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 
-This declaration supplements the artifact-checkable facts above (201 lines; 4,897 bytes
-source size; 10,256 bytes binary size; no third-party copyright headers or copied
+This declaration supplements the artifact-checkable facts above (263 lines; 8,034 bytes
+source size; 11,144 bytes binary size; no third-party copyright headers or copied
 identifiers; built locally with Android clang). It does not claim that no shell source
 exists in any model training corpus; it claims only what was consulted as a reference
 during this implementation.

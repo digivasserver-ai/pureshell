@@ -18,6 +18,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <libgen.h>
+#include <poll.h>
 
 #define MAX_LINE 4096
 #define MAX_ARGS 64
@@ -148,14 +149,75 @@ static char **split_line(char *line) {
 
 /* ---- Line reading ----------------------------------------------------- */
 
+/* Chunk-wise reader with leftover handling.
+ * Canonical PTY mode: a line arrives on '\n', or as a partial chunk when
+ * Ctrl-D (VEOF) flushes the buffer. getline() would block forever on that
+ * partial chunk waiting for a newline that Ctrl-D just consumed, so:
+ *  - read() == 0 with an empty buffer  -> EOF at prompt: exit (return NULL)
+ *  - chunk without '\n'                 -> poll briefly; if no more data
+ *                                          follows, treat it as a complete
+ *                                          line (the Ctrl-D flush case)
+ *  - '\n' inside a chunk                -> return up to it, keep the rest
+ * A literal 0x04 byte (raw/latch delivery) is treated like EOF above. */
 static char *read_line(void) {
+    static char leftover[256];
+    static size_t leftover_len = 0;
     char *line = NULL;
-    size_t bufsize = 0;
-    ssize_t n = getline(&line, &bufsize, stdin);
-    if (n == -1) {
-        free(line);
-        _exit(EXIT_SUCCESS);
+    size_t len = 0, cap = 0;
+
+    for (;;) {
+        if (leftover_len > 0) {
+            size_t i = 0;
+            while (i < leftover_len && leftover[i] != '\n' && leftover[i] != '\r') i++;
+            if (i < leftover_len) {
+                if (len + i + 1 > cap)cap = (len + i + 1) * 2, line = realloc(line, cap);
+                if (!line) _exit(EXIT_FAILURE);
+                memcpy(line + len, leftover, i); len += i;
+                line[len] = '\0';
+                memmove(leftover, leftover + i + 1, leftover_len - i - 1);
+                leftover_len -= i + 1;
+                return line;
+            }
+            if (len + leftover_len + 1 > cap)cap = (len + leftover_len + 1) * 2, line = realloc(line, cap);
+            if (!line) _exit(EXIT_FAILURE);
+            memcpy(line + len, leftover, leftover_len); len += leftover_len;
+            leftover_len = 0;
+        }
+        char buf[128];
+        ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            free(line); return NULL;
+        }
+        if (n == 0) { /* EOF: Ctrl-D at empty prompt, or hangup */
+            if (len == 0) { free(line); return NULL; }
+            break;
+        }
+        /* A literal Ctrl-D byte in the data acts as EOF for this chunk. */
+        ssize_t term = -1;
+        for (ssize_t i = 0; i < n; i++) if (buf[i] == '\004') { term = i; break; }
+        int had_eof_byte = (term >= 0);
+        if (had_eof_byte) n = term;
+        if (n == 0 && had_eof_byte) {
+            if (len == 0) { free(line); return NULL; }
+            break;
+        }
+        memcpy(leftover, buf, n); leftover_len = (size_t)n;
+        if (had_eof_byte) break; /* flush: deliver buffered line w/o newline */
+        /* If this chunk had no newline, it is either more of a long line
+         * arriving in pieces (already whole in canonical mode) or a Ctrl-D
+         * flush. Peek: no data within 200ms => complete line. */
+        struct pollfd pfd = { .fd = STDIN_FILENO, .events = POLLIN };
+        if (memchr(buf, '\n', n) == NULL && poll(&pfd, 1, 200) == 0) break;
     }
+    if (leftover_len > 0) {
+        if (len + leftover_len + 1 > cap)cap = (len + leftover_len + 1) * 2, line = realloc(line, cap);
+        if (!line) _exit(EXIT_FAILURE);
+        memcpy(line + len, leftover, leftover_len); len += leftover_len;
+        leftover_len = 0;
+    }
+    if (!line) { line = malloc(1); if (!line) _exit(EXIT_FAILURE); }
+    line[len] = '\0';
     return line;
 }
 

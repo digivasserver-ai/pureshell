@@ -79,6 +79,14 @@ class MainActivity : Activity(), TerminalView.Listener {
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         keyRow.addView(ctrlCButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val ctrlDButton = Button(this).apply { text = "Ctrl-D" }
+        ctrlDButton.setOnClickListener {
+            tv.sendControlByte(0x04)
+            ctrlButton.text = "Ctrl"
+            tv.requestFocus()
+        }
+        keyRow.addView(ctrlDButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(keyRow)
         root.addView(tv, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,

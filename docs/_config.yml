@@ -19,7 +19,7 @@ pureShell:
   version: "1.2.0-rc3"
   tagline: "Shell as a Capability for Android"
   license: "Apache-2.0"
-  patent: "Patent pending (Digivas Connect)"
+  patent: "Applications in preparation (Digivas Connect)"
   repo: "https://github.com/digivasserver-ai/pureshell"
   email: "hello@digivas.io"
 
@@ -31,6 +31,8 @@ header_pages:
   - api.md
   - compliance.md
   - brand.md
+  - competitive.md
+  - why-pureshell.md
   - patent.md
   - security.md
 

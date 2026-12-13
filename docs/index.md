@@ -23,7 +23,7 @@ description: "Shell as a Capability for Android — Apache-2.0, embeddable, no r
       <img src="https://img.shields.io/badge/build-passing-brightgreen" alt="Build">
     </a>
     <a href="PATENT.md">
-      <img src="https://img.shields.io/badge/patent-pending-yellow" alt="Patent">
+      <img src="https://img.shields.io/badge/patent-in_preparation-lightgrey" alt="Patent">
     </a>
   </div>
 </div>
@@ -72,15 +72,15 @@ val response = client.get("http://localhost:8795/health",
 | **No Root** | Runs in app sandbox, no proot, no root |
 | **PTY/JNI** | Real PTY, real shell semantics |
 | **Local HTTP API** | Bearer token auth, REST endpoints |
-| **Dual Mode** | Bundled shell (201 lines) or system `/system/bin/sh` |
+| **Dual Mode** | Bundled shell (263 lines) or system `/system/bin/sh` |
 | **Patent Protected** | Patent pending (Digivas Connect), Apache-2.0 patent grant |
 
 ## Verified Artifacts
 
 | Artifact | Size | Verification |
 |----------|------|--------------|
-| `shell.c` | 201 lines / 4,897 bytes | `wc -l -c` |
-| `assets/bin/sh` | 10,256 bytes | ELF64 AArch64 PIE |
+| `shell.c` | 263 lines / 8,034 bytes | `wc -l -c` |
+| `assets/bin/sh` | 11,144 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` | 11,832 bytes | PTY/JNI bridge |
 | APK | 898 KB | `unzip -l` = no GPL |
 
@@ -93,6 +93,8 @@ val response = client.get("http://localhost:8795/health",
 - [API Reference](api.md) — Endpoints, auth, examples
 - [Compliance](compliance.md) — License, GPL-free proof, provenance
 - [Brand](brand.md) — Vision, use cases, roadmap
+- [Competitive Positioning](competitive.md) — Head-to-head vs Termux, aShellYou, custom JNI
+- [Why PureShell](why-pureshell.md) — One-pager for evaluation/partnership
 - [Patent](patent.md) — Patent applications in preparation (not filed), Apache-2.0 grant
 - [Security](security.md) — Threat model, controls, residual risks
 

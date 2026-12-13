@@ -90,15 +90,85 @@ class TerminalEmulator(val cols: Int, val rows: Int) {
         markDirty()
     }
 
+    // UTF-8 decoding state (across feed() boundaries). Multi-byte sequences
+    // decode to one code point; wide code points occupy two cells.
+    private var utf8Remaining = 0
+    private var utf8Cp = 0
+
     private fun ground(b: Int) {
-        when (b) {
-            0x1B -> { state = State.ESC; params.setLength(0); paramCount = 0; privateMarker = ' ' }
-            0x0D -> { cursorX = 0; pendingWrap = false }
-            0x0A, 0x0B, 0x0C -> { index(); pendingWrap = false }
-            0x08 -> { if (cursorX > 0) cursorX--; pendingWrap = false }
-            0x09 -> { cursorX = ((cursorX / 8) + 1) * 8; if (cursorX >= cols) cursorX = cols - 1 }
-            0x07 -> Unit // BEL - ignored, no audible bell in a phone terminal
-            else -> if (b >= 0x20 || b == 0x09) put(b.toChar())
+        if (utf8Remaining > 0) {
+            if (b in 0x80..0xBF) {
+                utf8Cp = (utf8Cp shl 6) or (b and 0x3F)
+                if (--utf8Remaining == 0) putCodePoint(utf8Cp)
+                return
+            }
+            // Malformed sequence: emit replacement and reprocess this byte.
+            utf8Remaining = 0
+            putCodePoint(0xFFFD)
+        }
+        when {
+            b == 0x1B -> { state = State.ESC; params.setLength(0); paramCount = 0; privateMarker = ' ' }
+            b == 0x0D -> { cursorX = 0; pendingWrap = false }
+            b == 0x0A || b == 0x0B || b == 0x0C -> { index(); pendingWrap = false }
+            b == 0x08 -> { if (cursorX > 0) cursorX--; pendingWrap = false }
+            b == 0x09 -> { cursorX = ((cursorX / 8) + 1) * 8; if (cursorX >= cols) cursorX = cols - 1 }
+            b == 0x07 -> Unit // BEL - ignored, no audible bell in a phone terminal
+            b in 0xC2..0xDF -> { utf8Remaining = 1; utf8Cp = b and 0x1F }
+            b in 0xE0..0xEF -> { utf8Remaining = 2; utf8Cp = b and 0x0F }
+            b in 0xF0..0xF4 -> { utf8Remaining = 3; utf8Cp = b and 0x07 }
+            b >= 0x20 -> put(b.toChar())
+            else -> Unit
+        }
+    }
+
+    /** Minimal wcwidth: 2 for the major East-Asian Wide/Fullwidth blocks,
+     *  0 for common combining ranges, else 1. Curated subset (not the full
+     *  Unicode table) — the blocks shells and CJK text actually use. */
+    private fun charWidth(cp: Int): Int {
+        if (cp == 0) return 0
+        if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) return 0
+        if (isZeroWidth(cp)) return 0
+        val wide = (cp in 0x1100..0x115F) || (cp in 0x2E80..0x303E) ||
+            (cp in 0x3041..0x33FF) || (cp in 0x3400..0x4DBF) ||
+            (cp in 0x4E00..0x9FFF) || (cp in 0xA000..0xA4CF) ||
+            (cp in 0xAC00..0xD7A3) || (cp in 0xF900..0xFAFF) ||
+            (cp in 0xFE30..0xFE6F) || (cp in 0xFF00..0xFF60) ||
+            (cp in 0xFFE0..0xFFE6) || (cp in 0x1F300..0x1F64F) ||
+            (cp in 0x1F680..0x1F6FF) || (cp in 0x1F900..0x1F9FF) ||
+            (cp in 0x1FA70..0x1FAFF) || (cp in 0x20000..0x2FFFD) ||
+            (cp in 0x30000..0x3FFFD)
+        return if (wide) 2 else 1
+    }
+
+    private fun isZeroWidth(cp: Int): Boolean =
+        (cp in 0x0300..0x036F) || (cp in 0x0483..0x0489) ||
+        (cp in 0x0591..0x05BD) || cp == 0x05BF || (cp in 0x05C1..0x05C2) ||
+        (cp in 0x05C4..0x05C7) || (cp in 0x0610..0x061A) ||
+        (cp in 0x064B..0x065F) || cp == 0x0670 || (cp in 0x06D6..0x06DC) ||
+        (cp in 0x0E31..0x0E3A) || (cp in 0x0E47..0x0E4E) ||
+        (cp in 0x1AB0..0x1AFF) || (cp in 0x1DC0..0x1DFF) ||
+        (cp in 0x20D0..0x20FF) || (cp in 0xFE00..0xFE0F) ||
+        (cp in 0xFE20..0xFE2F) || cp == 0x200B || cp == 0xFEFF
+
+    private fun putCodePoint(cp: Int) {
+        val w = charWidth(cp)
+        if (w == 0) return // combining/control: not rendered as its own cell (limitation)
+        if (w == 2) {
+            if (pendingWrap) { cursorX = 0; index(); pendingWrap = false }
+            if (cursorX >= cols - 1) { cursorX = 0; index() }
+            if (cp > 0xFFFF) {
+                val pair = Character.toChars(cp)
+                screen[cursorY * cols + cursorX] = Cell(pair[0], fg, bg, attr)
+                cursorX++
+                screen[cursorY * cols + cursorX] = Cell(pair[1], fg, bg, attr)
+            } else {
+                screen[cursorY * cols + cursorX] = Cell(cp.toChar(), fg, bg, attr)
+                cursorX++
+                screen[cursorY * cols + cursorX] = Cell('\u0000', fg, bg, attr)
+            }
+            if (cursorX == cols - 1) pendingWrap = true else cursorX++
+        } else {
+            put(if (cp <= 0xFFFF) cp.toChar() else '\uFFFD')
         }
     }
 

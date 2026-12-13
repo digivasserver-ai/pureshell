@@ -34,7 +34,7 @@ PureShell uses a **PTY/JNI bridge** to provide a real shell inside an Android ap
 
 | Mode | Shell | Use Case |
 |------|-------|----------|
-| **Bundled** | `shell.c` (201 lines, Apache-2.0) | Full control, no GPL |
+| **Bundled** | `shell.c` (263 lines, Apache-2.0) | Full control, no GPL |
 | **System** | `/system/bin/sh` (mksh) | Compatibility, POSIX |
 
 Both use the **same PTY path** — only the executable changes.
@@ -65,7 +65,7 @@ external fun setWindowSize(fd: Int, rows: Int, cols: Int)
 
 ## Shell Implementation (`shell.c`)
 
-201 lines, Apache-2.0, fork/execvp/waitpid loop:
+263 lines, Apache-2.0, fork/execvp/waitpid loop:
 ```c
 int main(int argc, char *argv[]) {
     while (1) {
@@ -108,8 +108,8 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 
 | Artifact | Command | Expected |
 |----------|---------|----------|
-| Source | `wc -l -c shell.c` | 201 / 4897 |
-| Binary | `wc -c assets/bin/sh` | 10256 |
+| Source | `wc -l -c shell.c` | 263 / 8034 |
+| Binary | `wc -c assets/bin/sh` | 11144 |
 | ELF | `readelf -h` | ELF64 AArch64 PIE |
 | APK | `unzip -l` | 8 native artifacts (4 ABI `libptyjni.so` + 4 ABI `sh`) |
 | GPL | `grep -ci gpl` | 0 |
@@ -130,20 +130,20 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 201 4897
+# 263 8034
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 10256
+# 11144
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# Class: ELF64, Machine: AArch64, Type: DYN, Entry: 0xcf8
+# Class: ELF64, Machine: AArch64, Type: DYN, Entry: 0xda8
 # Interpreter: /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (10256/8268/7472/9576)
+# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (11144/9588/8248/10568)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

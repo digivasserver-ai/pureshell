@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 201 | 4,897 | `wc -l -c` |
+| `shell.c` | 263 | 8,034 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` (arm64-v8a) | 10,256 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` (arm64-v8a) | 11,144 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `lib/arm64-v8a/libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
@@ -48,12 +48,12 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 10256 | `assets/bin/sh` (arm64-v8a) |
-| 8268 | `assets/bin/armeabi-v7a/sh` |
-| 7472 | `assets/bin/x86/sh` |
-| 9576 | `assets/bin/x86_64/sh` |
+| 11144 | `assets/bin/sh` (arm64-v8a) |
+| 9588 | `assets/bin/armeabi-v7a/sh` |
+| 8248 | `assets/bin/x86/sh` |
+| 10568 | `assets/bin/x86_64/sh` |
 
-Note on the 2026-12-13 header correction: `shell.c` source grew 4,841 → 4,897 bytes, but the compiled binary is unchanged at 10,256 bytes because comment text is not emitted by the compiler. Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader), with the binary then growing to 11,144 bytes. Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```
@@ -61,7 +61,7 @@ Class:           ELF64
 Data:            2's complement, little endian
 Type:            DYN (Position-Independent Executable)
 Machine:         AArch64
-Entry point:     0xcf8
+Entry point:     0xda8
 Interpreter:     /system/bin/linker64
 ```
 
@@ -106,7 +106,7 @@ Interpreter:     /system/bin/linker64
 ## Verification Checklist
 
 - [x] Source measurements match declared values
-- [x] Binary matches ELF spec (AArch64 PIE, entry 0xcf8)
+- [x] Binary matches ELF spec (AArch64 PIE, entry 0xda8)
 - [x] APK contains only permitted native libraries
 - [x] Zero GPL matches in source and APK
 - [x] Provenance declaration signed and published
@@ -119,19 +119,19 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 201 4897
+# 263 8034
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 10256
+# 11144
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0xcf8, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0xda8, interpreter /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (10256/8268/7472/9576)
+# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (11144/9588/8248/10568)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

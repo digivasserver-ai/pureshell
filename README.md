@@ -19,7 +19,7 @@ PureShell is a terminal app that runs a small, permissively-licensed shell nativ
 
 ## Conformance — read this first
 
-The bundled shell is a ~201-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
+The bundled shell is a ~263-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
 
 Conformance harness (`conformance/run.py`, 18 cases):
 
@@ -66,7 +66,7 @@ Built, installed, and running on a physical SM-S721B (r12s) whose build reports 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 4,897 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 8,034 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 

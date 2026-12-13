@@ -6,10 +6,10 @@
 # Update EXPECTED_* in the same commit whenever shell.c intentionally changes.
 set -eu
 ROOT=/root/pureshell
-EXPECTED_LINES=201
-EXPECTED_SRC_BYTES=4897
-EXPECTED_BIN_BYTES=10256
-EXPECTED_ENTRY=0xcf8
+EXPECTED_LINES=263
+EXPECTED_SRC_BYTES=8034
+EXPECTED_BIN_BYTES=11144
+EXPECTED_ENTRY=0xda8
 
 fail=0
 check() { # name actual expected
@@ -28,21 +28,21 @@ check "entry point" "$ENTRY" "$EXPECTED_ENTRY"
 
 # Docs must state the same source byte count (comma or plain form).
 for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.md docs/getting-started.md docs/architecture.md; do
-  if grep -q '4,897\|4897' "$ROOT/$f"; then echo "OK   $f states 4897"; else echo "FAIL $f does not state 4897"; fail=1; fi
+  if grep -q '8,034\|8034' "$ROOT/$f"; then echo "OK   $f states 8034"; else echo "FAIL $f does not state 8034"; fail=1; fi
   # Historical "4,841 -> 4,897" change notes are exempt; a bare stale
   # measurement statement is not.
-  if grep '4,841\|4841' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897'; then echo "FAIL $f still states stale 4841"; fail=1; fi
+  if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897\|4,897 → 8,034\|4897 -> 8034'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
 done
 
 # Native inventory: every size+name in the APK must match the expected set,
 # and no doc may still claim the stale pre-multi-ABI inventory.
-EXPECTED_INVENTORY="10256 assets/bin/sh
+EXPECTED_INVENTORY="11144 assets/bin/sh
 11512 lib/x86_64/libptyjni.so
 11832 lib/arm64-v8a/libptyjni.so
-7472 assets/bin/x86/sh
-8268 assets/bin/armeabi-v7a/sh
+8248 assets/bin/x86/sh
+9588 assets/bin/armeabi-v7a/sh
 9500 lib/x86/libptyjni.so
-9576 assets/bin/x86_64/sh
+10568 assets/bin/x86_64/sh
 10456 lib/armeabi-v7a/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)

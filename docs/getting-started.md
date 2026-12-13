@@ -34,15 +34,15 @@ All claims are verifiable at frozen tag `v1.2.0-rc3` (`32c34cc`):
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 201 lines / 4,897 bytes
+# 263 lines / 8,034 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 10,256 bytes
+# 11,144 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0xcf8, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0xda8, interpreter /system/bin/linker64
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
