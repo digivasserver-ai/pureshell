@@ -66,7 +66,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 | Artifact | Size | Command |
 |----------|------|---------|
-| `shell.c` (source) | 263 lines / 7,997 bytes | `wc -l -c app/src/main/c/shell.c` |
+| `shell.c` (source) | 263 lines / 8,034 bytes | `wc -l -c app/src/main/c/shell.c` |
 | `assets/bin/sh` (binary) | 11,144 bytes | `wc -c app/src/main/assets/bin/sh` |
 | ELF header | ELF64 AArch64 PIE, entry 0xda8 | `readelf -h app/src/main/assets/bin/sh` |
 | APK native libs | 8 artifacts (4 ABI × 2 libs) | `unzip -l app-debug.apk \| grep -E '\.so$|bin/sh'` |

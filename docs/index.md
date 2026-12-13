@@ -23,7 +23,7 @@ description: "Shell as a Capability for Android — Apache-2.0, embeddable, no r
       <img src="https://img.shields.io/badge/build-passing-brightgreen" alt="Build">
     </a>
     <a href="PATENT.md">
-      <img src="https://img.shields.io/badge/patent-pending-yellow" alt="Patent">
+      <img src="https://img.shields.io/badge/patent-in_preparation-lightgrey" alt="Patent">
     </a>
   </div>
 </div>
@@ -79,7 +79,7 @@ val response = client.get("http://localhost:8795/health",
 
 | Artifact | Size | Verification |
 |----------|------|--------------|
-| `shell.c` | 263 lines / 7,997 bytes | `wc -l -c` |
+| `shell.c` | 263 lines / 8,034 bytes | `wc -l -c` |
 | `assets/bin/sh` | 11,144 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` | 11,832 bytes | PTY/JNI bridge |
 | APK | 898 KB | `unzip -l` = no GPL |

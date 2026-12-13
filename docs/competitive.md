@@ -107,7 +107,7 @@ No competitor publishes their conformance gaps.
 | Objection | Response |
 |-----------|----------|
 | "5/18 POSIX is low" | It's a *starting point*, not a claim. The shell is swappable — use `/system/bin/sh` (mksh, 18/18) for POSIX. Bundled is for control + no GPL. |
-| "Patent application status" | Three provisionals **filed 2026-12-13** via USPTO EFS-Web. Application numbers pending; priority date established. Apache-2.0 §3 grant applies regardless. |
+| "No application filed yet" | Correct. Applications *in preparation*. Apache-2.0 §3 grant applies regardless. Prior art published. Filing is a separate step. |
 | "Why not just use Termux?" | Termux = GPLv3 + separate app dependency + proot. PureShell = Apache-2.0 + embeddable AAR + native PTY. |
 | "Too early for production" | Tagged, measured, runtime-verified on device. Open items documented (Ctrl-D, UTF-8). Not hidden. |
 | "What about x86/armeabi-v7a?" | Universal APK with 4 ABIs built and size-verified. Emulator testing pending on this ARM lab. |
@@ -120,7 +120,7 @@ No competitor publishes their conformance gaps.
 ├─────────────────────────────────────────────────────────────────┤
 │  Apache-2.0          →  Legal green light for enterprise        │
 │  Evidence-gated CI   →  Trust without audit burden              │
-│  Patent pending + §3 grant →  Defensive IP, priority date set  │
+│  Patent grant (Apache) →  Defensive IP, not offensive           │
 │  Local HTTP API      →  Language-agnostic, AI-ready             │
 │  Verifiable artifacts →  Every claim checkable in 30 seconds    │
 │  Honest conformance  →  No surprise gaps in production          │
