@@ -33,3 +33,21 @@ no mechanism by which that code fits. The only derivative paths left are a 192-l
 reimplementation written after reading some shell's source (derivative in spirit, not in
 bytes) or a reimplementation of another small shell - which is exactly what the pending
 author declaration addresses, and why the size argument is an indicator, not proof.
+
+## Author declaration (2026-12-13)
+
+I, the maintainer operating as digivasserver-ai (Digivas Connect), declare on
+2026-12-13 that I directed the creation of `shell.c`; the implementation was produced
+with AI assistance under my direction. No shell source was consulted as a reference
+during implementation, and no code was copied. General knowledge of POSIX shell
+behaviour and of fork/exec/waitpid programming informed the implementation.
+
+Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
+or the Kotlin terminal, which are separately sourced.
+
+This declaration supplements the artifact-checkable facts above (192 lines; no
+third-party copyright headers or copied identifiers; built locally). It does not claim
+that no shell source exists in any model training corpus; it claims only what was
+consulted as a reference during this implementation.
+
+- [x] Statement of what sources, if any, were consulted, and under what terms.
