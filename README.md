@@ -26,7 +26,7 @@ Conformance harness (`conformance/run.py`, 18 cases):
 - host `/bin/sh` baseline: **18/18** — harness validated
 - bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance.
 
-The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate and verified independently. The harness itself is validated by the host `/bin/sh` baseline at 18/18.
+The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate components. The harness itself is validated by the host `/bin/sh` baseline at 18/18.
 
 The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is published in the lab memory wiki (`PURESHELL-CONFORMANCE-20261213.md`) and is the roadmap, in that order.
 
@@ -45,7 +45,7 @@ Checkable at tag `v1.2.0-rc1` in both repositories:
 
 ## Status
 
-Built, installed, and running on a physical SM-S721B (r12s), Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: author declaration signature line (handle disclosed), four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet.
+Built, installed, and running on a physical SM-S721B (r12s) whose build reports Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet. The author declaration is signed (see `provenance/PROVENANCE-SHELL.md`).
 
 ### Build Artifacts
 
@@ -56,35 +56,10 @@ Built, installed, and running on a physical SM-S721B (r12s), Android 17 / SDK 37
 
 Cross-compiled binaries targeting `aarch64-linux-android` use `/system/bin/linker64` and Bionic libc.
 
-## Development Capabilities
+## Scope boundary — what is (and is not) in the APK
 
-The PureShell environment includes **C compilers** available on-demand:
+The embeddable artifact is the APK only: `libptyjni.so` (11,832 bytes) plus `assets/bin/sh` (10,224 bytes). No compiler, no Tumbleweed userland, and no NDK runtime is bundled in it — verify with `unzip -l app-debug.apk`.
 
-- **GCC 16.2.1** (`gcc`) - SUSE Linux edition
-- **Clang 23.1.6** (`clang`) - aarch64-suse-linux target
+The GCC/Clang/NDK toolchains mentioned in lab notes are **build-host tools in the development lab's proot**, used to produce those two binaries. They are not shipped, not fetched at runtime, and not part of the embeddable artifact. The proot/Tumbleweed layer is how this lab builds and tests; an embedder receives only the APK contents above and the GPL audit (`unzip -l APK | grep -i GPL` = 0) applies to that artifact.
 
-These compilers enable compiling and running C programs directly within the shell session. Example:
-
-```bash
-echo '#include <stdio.h>
-int main() { printf("Hello from C!\\n"); return 0; }' > test.c
-gcc test.c -o test_c && ./test_c
-# Output: Hello from C!
-```
-
-### Android NDK Cross-Compilation
-
-The environment also includes **Android NDK r30** for cross-compiling:
-
-- **Clang 21.1.8** (`aarch64-linux-android21-clang`) - Android API 21+
-- Targets: ARM64 (`aarch64-linux-android`)
-
-Example cross-compilation for Android:
-
-```bash
-# Compile C code natively for Android
-aarch64-linux-android21-clang --target=aarch64-linux-android21 app.c -o app
-# Produces ELF binary for /system/bin/linker64
-```
-
-This capability is verified and available for any development workflows requiring native C compilation on the Tumbleweed layer.
+If the bundled userland ever changes, re-run the `unzip -l` and `/proc/PID/maps` checks before claiming the audit still holds.
