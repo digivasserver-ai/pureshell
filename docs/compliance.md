@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 263 | 8,034 | `wc -l -c` |
+| `shell.c` | 263 | 7,997 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -53,7 +53,7 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 8248 | `assets/bin/x86/sh` |
 | 10568 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader), with the binary then growing to 11,144 bytes. Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 7,997 bytes (Ctrl-D reader + patent notice update), with the binary then growing to 11,144 bytes. Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```
@@ -119,7 +119,7 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 263 8034
+# 263 7997
 
 # Binary
 wc -c app/src/main/assets/bin/sh

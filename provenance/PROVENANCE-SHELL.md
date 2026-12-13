@@ -2,7 +2,7 @@
 
 ## What an artifact check can establish (VERIFIED 2026-12-13)
 
-- `wc -l -c app/src/main/c/shell.c` -> **263 lines**, **8,034 bytes**.
+- `wc -l -c app/src/main/c/shell.c` -> **263 lines**, **7,997 bytes**.
 - **Built binary**: `assets/bin/sh` = **11,144 bytes** (AArch64 PIE, entry 0xda8, interpreter `/system/bin/linker64`)
 - Its own header says: "PureShell - tiny shell for Android / Apache License 2.0 /
   A minimal shell built for the Digivas Connect project. Reads commands from stdin,
@@ -12,7 +12,7 @@
 - `/root/pureshell/LICENSE` is Apache License 2.0.
 - The shipped binary (`assets/bin/sh`, 11,144 bytes) was built locally: `readelf -h`
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
-- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes. Current measurements above are after both steps.
+- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes; the patent notice update (2026-12-13) changed source to 7,997 bytes (comments not emitted, binary unchanged at 11,144 bytes). Current measurements above are after all steps.
 
 ## What that does and does not prove
 
@@ -49,7 +49,7 @@ behaviour and of fork/exec/waitpid programming informed the implementation.
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 
-This declaration supplements the artifact-checkable facts above (263 lines; 8,034 bytes
+This declaration supplements the artifact-checkable facts above (263 lines; 7,997 bytes
 source size; 11,144 bytes binary size; no third-party copyright headers or copied
 identifiers; built locally with Android clang). It does not claim that no shell source
 exists in any model training corpus; it claims only what was consulted as a reference

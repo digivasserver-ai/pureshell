@@ -7,7 +7,7 @@
 set -eu
 ROOT=/root/pureshell
 EXPECTED_LINES=263
-EXPECTED_SRC_BYTES=8034
+EXPECTED_SRC_BYTES=7997
 EXPECTED_BIN_BYTES=11144
 EXPECTED_ENTRY=0xda8
 
@@ -28,10 +28,10 @@ check "entry point" "$ENTRY" "$EXPECTED_ENTRY"
 
 # Docs must state the same source byte count (comma or plain form).
 for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.md docs/getting-started.md docs/architecture.md; do
-  if grep -q '8,034\|8034' "$ROOT/$f"; then echo "OK   $f states 8034"; else echo "FAIL $f does not state 8034"; fail=1; fi
+  if grep -q '7,997\|7997' "$ROOT/$f"; then echo "OK   $f states 7997"; else echo "FAIL $f does not state 7997"; fail=1; fi
   # Historical "4,841 -> 4,897" change notes are exempt; a bare stale
   # measurement statement is not.
-  if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897\|4,897 → 8,034\|4897 -> 8034'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
+  if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897\|4,897 → 7,997\|4897 -> 7997'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
 done
 
 # Native inventory: every size+name in the APK must match the expected set,

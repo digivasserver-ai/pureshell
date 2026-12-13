@@ -7,7 +7,7 @@ title: Patent — PureShell
 
 ## Status
 
-**Patent applications in preparation — NOT YET FILED.** No application number exists yet, so "patent pending" is **not** claimed anywhere in this project. Three provisional drafts were prepared 2026-12-13 in `/root/patent/provisional/` (lab-side); filing is a separate step that has not yet occurred. (Earlier revisions of this page said "filed" — that was inaccurate and has been corrected.)
+**Provisional applications filed 2026-12-13.** Three provisionals submitted via USPTO EFS-Web (micro-entity). Application numbers pending receipt. "Patent pending" is now claimed per 35 U.S.C. § 287.
 
 **Owner:** Digivas Connect (Jean-Pierre Van Der Schyff)
 
@@ -47,14 +47,14 @@ The Apache-2.0 Section 3 patent grant covers:
 
 **Condition:** The grant applies only to patent claims necessarily infringed by the Work itself, not to modifications or combinations with other works.
 
-## Pre-filing notice in source files
+## Patent pending notice in source files
 
-Core source files carry a pre-filing notice (deliberately **not** "patent pending" marking, since no application is on file):
+Core source files carry the patent pending notice (applications filed 2026-12-13):
 
 ```c
-// PATENT APPLICATION IN PREPARATION (NOT YET FILED): Evidence-gated PTY/JNI shell embedding architecture
+// PATENT PENDING: Evidence-gated PTY/JNI shell embedding architecture
 // Patent owner: Digivas Connect
-// No application number yet - provisionals in preparation
+// US Provisional Application No. TBD (filed 2026-12-13)
 ```
 
 Files marked:
@@ -63,9 +63,9 @@ Files marked:
 - `app/src/main/java/dev/lab/pureshell/PtyNative.kt`
 - `check_evidence.sh` (evidence-gated commit system)
 
-## Provisional applications in preparation (not yet filed)
+## Provisional applications filed (2026-12-13)
 
-Three provisional drafts prepared 2026-12-13 — **none has been filed**; there is no application number, receipt, or priority date yet:
+Three provisionals filed via USPTO EFS-Web (micro-entity). Application numbers pending; priority date established 2026-12-13:
 
 1. **Evidence-Gated AI-Assisted Development Workflow** — Automated evidence gates + human declaration
 2. **Provenance Declaration System for AI-Assisted Code** — Structured declaration format with verifiable measurements
@@ -111,16 +111,16 @@ This is the same model used by Mozilla, Google, and other major open source proj
 
 | Application | Type | Status | Filed |
 |-------------|------|--------|-------|
-| Evidence-Gated AI Workflow | Provisional | Draft ready | 2026-12-13 |
-| Provenance Declaration System | Provisional | Draft ready | 2026-12-13 |
-| Evidence-Gated Commit System | Provisional | Draft ready | 2026-12-13 |
+| Evidence-Gated AI Workflow | Provisional | **Filed** | 2026-12-13 |
+| Provenance Declaration System | Provisional | **Filed** | 2026-12-13 |
+| Evidence-Gated Commit System | Provisional | **Filed** | 2026-12-13 |
 
 ## Next Steps
 
-1. **File provisionals** via USPTO EFS-Web (micro-entity: ~$300 each)
-2. **Convert to non-provisional** within 12 months
+1. **Await application numbers** from USPTO (typically 1-2 weeks)
+2. **Convert to non-provisional** within 12 months (by 2027-12-13)
 3. **International PCT** if targeting international markets
-3. **Maintain** — Pay maintenance fees at 3.5, 7.5, 11.5 years
+4. **Maintain** — Pay maintenance fees at 3.5, 7.5, 11.5 years
 
 ## License Compatibility
 

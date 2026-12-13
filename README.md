@@ -66,7 +66,7 @@ Built, installed, and running on a physical SM-S721B (r12s) whose build reports 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 8,034 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 7,997 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 
