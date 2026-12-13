@@ -1,0 +1,42 @@
+#!/bin/bash
+# Build x86_64 + x86 (32-bit) variants for Android emulators.
+# Uses the NDK wrapper clang (execs Termux clang with the NDK resource dir):
+# Termux clang alone lacks x86/x86_64 Android runtime libs
+# (libclang_rt.builtins.a) — verified 2026-12-13.
+# Outputs (gitignored binaries, built at APK build time):
+#   app/src/main/prebuilt/x86_64/libptyjni.so
+#   app/src/main/prebuilt/x86/libptyjni.so
+#   app/src/main/assets/bin/x86_64/sh
+#   app/src/main/assets/bin/x86/sh
+set -eu
+ROOT=/root/pureshell
+NDK=/root/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64
+CLANG="$NDK/bin/clang"
+SYSROOT="$NDK/sysroot"
+JAVA_HOME="${JAVA_HOME:-/data/data/com.termux/files/usr/lib/jvm/java-17-openjdk}"
+[ -d "$JAVA_HOME/include" ] || JAVA_HOME=$(dirname "$(dirname "$(command -v javac)")")
+
+build_variant() {
+  local target="$1" abi="$2"
+  mkdir -p "$ROOT/app/src/main/prebuilt/$abi" "$ROOT/app/src/main/assets/bin/$abi"
+  "$CLANG" --target="$target" --sysroot="$SYSROOT" -O2 \
+    -o "$ROOT/app/src/main/assets/bin/$abi/sh" \
+    "$ROOT/app/src/main/c/shell.c"
+  chmod 755 "$ROOT/app/src/main/assets/bin/$abi/sh"
+  "$CLANG" --target="$target" --sysroot="$SYSROOT" \
+    -fPIC -shared -O2 -fvisibility=hidden \
+    -I"$ROOT/app/src/main/c" \
+    -I"$JAVA_HOME/include" \
+    -I"$SYSROOT/usr/include" \
+    -I"$JAVA_HOME/include/linux" \
+    -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,--gc-sections \
+    -ffunction-sections -fdata-sections \
+    -o "$ROOT/app/src/main/prebuilt/$abi/libptyjni.so" \
+    "$ROOT/app/src/main/c/ptyjni.c"
+  echo "built $abi:"
+  wc -c "$ROOT/app/src/main/assets/bin/$abi/sh" "$ROOT/app/src/main/prebuilt/$abi/libptyjni.so"
+  readelf -h "$ROOT/app/src/main/assets/bin/$abi/sh" | grep -E 'Class|Machine|Type|Entry'
+}
+
+build_variant x86_64-linux-android26 x86_64
+build_variant i686-linux-android26 x86

@@ -1,6 +1,7 @@
 package dev.lab.pureshell
 
 import android.content.Context
+import android.os.Build
 import java.io.File
 
 /**
@@ -25,7 +26,20 @@ class Bootstrap(private val ctx: Context) {
         val stamp = File(root, ".extracted")
 
         if (!stamp.exists() || !prog.exists()) {
-            extract("bin/sh", prog)
+            // ABI-aware asset: x86_64 emulators get bin/x86_64/sh; ARM64
+            // devices keep the historical bin/sh. Fall back to bin/sh if the
+            // ABI-specific asset is absent from this build.
+            val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+            val abiAsset = when (primaryAbi) {
+                "x86_64" -> "bin/x86_64/sh"
+                "x86" -> "bin/x86/sh"
+                else -> null
+            }
+            val asset = if (abiAsset != null) {
+                try { ctx.assets.open(abiAsset).close(); abiAsset }
+                catch (_: Exception) { "bin/sh" }
+            } else "bin/sh"
+            extract(asset, prog)
         }
         prog.setExecutable(true, false)
         return Paths(binDir, libDir, prog, File(binDir, "sh"))
