@@ -2,8 +2,6 @@
 // Patent owner: Digivas Connect
 // US Provisional Application No. TBD
 
-// PATENT PENDING: Evidence-gated PTY/JNI shell embedding architecture
-// Patent owner: Digivas Connect
 // US Provisional Application No. TBD
 
 package dev.lab.pureshell
