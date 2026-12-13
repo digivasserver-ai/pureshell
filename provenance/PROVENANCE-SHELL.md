@@ -25,3 +25,11 @@ while writing it is a question only the author can answer.
 ## Pending (author declaration, not an artifact)
 
 - [ ] Statement of what sources, if any, were consulted, and under what terms.
+
+## On the 192-line argument
+
+The 192-line size cannot contain BusyBox's ash source (on the order of 40,000 lines): there is
+no mechanism by which that code fits. The only derivative paths left are a 192-line
+reimplementation written after reading some shell's source (derivative in spirit, not in
+bytes) or a reimplementation of another small shell - which is exactly what the pending
+author declaration addresses, and why the size argument is an indicator, not proof.
