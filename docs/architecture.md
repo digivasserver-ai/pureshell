@@ -111,7 +111,7 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 | Source | `wc -l -c shell.c` | 201 / 4897 |
 | Binary | `wc -c assets/bin/sh` | 10256 |
 | ELF | `readelf -h` | ELF64 AArch64 PIE |
-| APK | `unzip -l` | 2 native libs |
+| APK | `unzip -l` | 8 native artifacts (4 ABI `libptyjni.so` + 4 ABI `sh`) |
 | GPL | `grep -ci gpl` | 0 |
 
 ## Security Model

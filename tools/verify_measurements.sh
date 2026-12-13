@@ -32,5 +32,28 @@ for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.
   if grep -q '4,841\|4841' "$ROOT/$f"; then echo "FAIL $f still states stale 4841"; fail=1; fi
 done
 
+# Native inventory: every size+name in the APK must match the expected set,
+# and no doc may still claim the stale pre-multi-ABI inventory.
+EXPECTED_INVENTORY="10256 assets/bin/sh
+11512 lib/x86_64/libptyjni.so
+11832 lib/arm64-v8a/libptyjni.so
+7472 assets/bin/x86/sh
+8268 assets/bin/armeabi-v7a/sh
+9500 lib/x86/libptyjni.so
+9576 assets/bin/x86_64/sh
+10456 lib/armeabi-v7a/libptyjni.so"
+ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
+EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
+if [ "$ACTUAL_INVENTORY" = "$EXPECTED_SORTED" ]; then
+  echo "OK   APK native inventory (8 artifacts, sizes+names)"
+else
+  echo "FAIL APK native inventory mismatch:"; diff <(printf '%s\n' "$EXPECTED_SORTED") <(printf '%s\n' "$ACTUAL_INVENTORY") || true
+  fail=1
+fi
+for f in README.md docs/architecture.md docs/compliance.md; do
+  if grep -q '2 native libs' "$ROOT/$f"; then echo "FAIL $f still claims '2 native libs' (stale pre-multi-ABI)"; fail=1; fi
+done
+echo "OK   no stale '2 native libs' claim (checked above)"
+
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"
 exit "$fail"

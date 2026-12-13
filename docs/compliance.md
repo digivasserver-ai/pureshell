@@ -37,8 +37,23 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` | 10,256 bytes | ELF64 AArch64 PIE | `readelf -h` |
-| `libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
+| `assets/bin/sh` (arm64-v8a) | 10,256 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `lib/arm64-v8a/libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
+
+Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
+
+| Size | Path |
+|------|------|
+| 11832 | `lib/arm64-v8a/libptyjni.so` |
+| 10456 | `lib/armeabi-v7a/libptyjni.so` |
+| 9500 | `lib/x86/libptyjni.so` |
+| 11512 | `lib/x86_64/libptyjni.so` |
+| 10256 | `assets/bin/sh` (arm64-v8a) |
+| 8268 | `assets/bin/armeabi-v7a/sh` |
+| 7472 | `assets/bin/x86/sh` |
+| 9576 | `assets/bin/x86_64/sh` |
+
+Note on the 2026-12-13 header correction: `shell.c` source grew 4,841 → 4,897 bytes, but the compiled binary is unchanged at 10,256 bytes because comment text is not emitted by the compiler. Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```

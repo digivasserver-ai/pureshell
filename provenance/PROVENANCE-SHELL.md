@@ -12,7 +12,7 @@
 - `/root/pureshell/LICENSE` is Apache License 2.0.
 - The shipped binary (`assets/bin/sh`, 10,256 bytes) was built locally: `readelf -h`
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
-- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state.
+- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) but not the compiled binary (still 10,256 bytes) because comment text is not emitted.
 
 ## What that does and does not prove
 
