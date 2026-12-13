@@ -44,3 +44,21 @@ Checkable at tag `v1.2.0-rc1` in both repositories:
 ## Status
 
 Built, installed, and running on a physical SM-S721B (r12s), Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: author declaration signature line (handle disclosed), four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet.
+
+## Development Capabilities
+
+The PureShell environment includes **C compilers** available on-demand:
+
+- **GCC 16.2.1** (`gcc`) - SUSE Linux edition
+- **Clang 23.1.6** (`clang`) - aarch64-suse-linux target
+
+These compilers enable compiling and running C programs directly within the shell session. Example:
+
+```bash
+echo '#include <stdio.h>
+int main() { printf("Hello from C!\\n"); return 0; }' > test.c
+gcc test.c -o test_c && ./test_c
+# Output: Hello from C!
+```
+
+This capability is verified and available for any development workflows requiring native C compilation on the Tumbleweed layer.
