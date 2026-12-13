@@ -247,6 +247,26 @@ else
   echo "OK   ApiServer hardening tests present ($APP_TEST_COUNT @Test)"
 fi
 
+# Kernel tooling builtins — presence locked, and no fabricated sysctl values:
+# a denied /proc/sys/kernel/* read must stay an error, never a fallback constant.
+SHELL_C="$ROOT/app/src/main/c/shell.c"
+for fn in sh_uname sh_ps sh_kill sh_sysctl; do
+  grep -q "static int $fn" "$SHELL_C" || { echo "FAIL kernel builtin missing: $fn"; fail=1; }
+done
+for name in uname ps kill sysctl; do
+  grep -q "\"$name\"" "$SHELL_C" || { echo "FAIL builtin not registered: $name"; fail=1; }
+done
+echo "OK   kernel tooling builtins present (uname/ps/kill/sysctl)"
+if grep -qE 'kernel\.(ostype|osrelease|hostname)' "$SHELL_C"; then
+  echo "FAIL hardcoded kernel.* sysctl key/fallback in shell.c (denial must surface as error)"; fail=1
+fi
+HARNESS_COUNT=$(grep -cE '^    \("' "$ROOT/conformance/run.py")
+if [ "$HARNESS_COUNT" -lt 18 ]; then
+  echo "FAIL conformance harness shrank: $HARNESS_COUNT cases < 18"; fail=1
+else
+  echo "OK   conformance harness cases ($HARNESS_COUNT >= 18)"
+fi
+
 # Docs must use the static PureShell facade, not the removed instance/Session forms.
 if grep -rqE 'PureShell\.instance|shell\.(run|runStreaming|openSession|runScript)\(|session\.onOutput' "$ROOT/docs"; then
   echo "FAIL stale documented API call found (instance/shell/session.onOutput)"; fail=1
