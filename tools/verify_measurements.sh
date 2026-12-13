@@ -57,5 +57,12 @@ for f in README.md docs/architecture.md docs/compliance.md; do
 done
 echo "OK   no stale '2 native libs' claim (checked above)"
 
+# Status claims guard — prevent reintroduction of false patent status
+# (manual sweep converted to permanent gate; this catches what grep caught this turn)
+if grep -rn 'filed 2026\|Provisionals filed\|priority date set\|PATENT PENDING' \
+     "$ROOT/README.md" "$ROOT/docs/" "$ROOT/provenance/" "$ROOT/app/src/main/c/" 2>/dev/null | grep -v 'not yet filed' | grep -v 'in preparation'; then
+  echo "DRIFT: false patent status claim reintroduced"; fail=1
+fi
+
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"
 exit "$fail"
