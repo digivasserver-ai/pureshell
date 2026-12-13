@@ -1,6 +1,17 @@
 # PureShell — a Digivas Connect product
 
-A Linux shell on Android with no proot and no emulation. A Digivas Connect product.
+[![Apache-2.0 Shell](badge-apache.png)](LICENSE)
+[![5/18 Conformance](badge-conformance.png)](wiki/PURESHELL-CONFORMANCE-20261213.md)
+[![VERIFIED](badge-verified.png)](wiki/DEVICE-STATE-VERIFY-20261230.md)
+[![PTY-Backed](badge-pty.png)](conformance/)
+[![Android Native](badge-android.png)](wiki/PROVESHELL-PROVENANCE.md)
+[![No GPL](badge-nogpl.png)](wiki/PURESHELL-LICENSING.md)
+
+<p align="center">
+<img src="animated-badge.gif" alt="PureShell ACTIVE" width="200">
+</p>
+
+A Linux shell on Android with no proot and no emulation. A Digivas Connect product.</p>
 
 PureShell is a terminal app that runs a small, permissively-licensed shell natively on the Android kernel, inside the app sandbox. The PTY/JNI plumbing is shell-agnostic: the bundled userland is one option; Android's own `/system/bin/sh` (mksh) is another, through the identical PTY path.
 
