@@ -61,4 +61,19 @@ gcc test.c -o test_c && ./test_c
 # Output: Hello from C!
 ```
 
+### Android NDK Cross-Compilation
+
+The environment also includes **Android NDK r30** for cross-compiling:
+
+- **Clang 21.1.8** (`aarch64-linux-android21-clang`) - Android API 21+
+- Targets: ARM64 (`aarch64-linux-android`)
+
+Example cross-compilation for Android:
+
+```bash
+# Compile C code natively for Android
+aarch64-linux-android21-clang --target=aarch64-linux-android21 app.c -o app
+# Produces ELF binary for /system/bin/linker64
+```
+
 This capability is verified and available for any development workflows requiring native C compilation on the Tumbleweed layer.
