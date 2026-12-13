@@ -80,7 +80,12 @@ static int num_builtins(void) {
 static int launch_process(char **args) {
     pid_t pid = fork();
     if (pid == 0) {
-        /* Child process */
+        /* Child process. Ignored dispositions survive execve, and the
+         * shell ignores SIGINT (shell_loop) — without this reset every
+         * external command would inherit SIGINT-ignore and Ctrl-C could
+         * never interrupt it via the PTY line discipline. */
+        signal(SIGINT, SIG_DFL);
+        signal(SIGQUIT, SIG_DFL);
         execvp(args[0], args);
         fprintf(stderr, "%s: %s\n", args[0], strerror(errno));
         _exit(127);

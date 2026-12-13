@@ -33,6 +33,18 @@ class TerminalView @JvmOverloads constructor(
     var listener: Listener? = null
     private var emu: TerminalEmulator? = null
 
+    /** One-shot soft-keyboard Ctrl latch: arm via the on-screen Ctrl button,
+     *  the next single committed character is delivered as its control byte
+     *  (e.g. 'c' -> 0x03). Hardware keyboards use KeyEncoder directly. */
+    var ctrlLatched: Boolean = false
+
+    fun sendControlByte(b: Byte) {
+        ctrlLatched = false
+        listener?.onInput(byteArrayOf(b))
+    }
+
+    fun sendCtrlC() = sendControlByte(0x03)
+
     init {
         // Without these the view can NEVER take focus, so the IME can never deliver
         // a keystroke: MainActivity's requestFocus() would silently fail and the
@@ -55,6 +67,14 @@ class TerminalView @JvmOverloads constructor(
             EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (ctrlLatched && text != null && text.length == 1) {
+                    val ctrl = KeyEncoder.encodeCtrlLetter(text[0])
+                    ctrlLatched = false
+                    if (ctrl != null) {
+                        listener?.onInput(ctrl.toByteArray(Charsets.UTF_8))
+                        return true
+                    }
+                }
                 if (text != null) listener?.onInput(text.toString().toByteArray(Charsets.UTF_8))
                 return true
             }

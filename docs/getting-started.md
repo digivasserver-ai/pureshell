@@ -34,11 +34,11 @@ All claims are verifiable at frozen tag `v1.2.0-rc3` (`32c34cc`):
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 192 lines / 4,379 bytes
+# 201 lines / 4,841 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 10,224 bytes
+# 10,256 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh

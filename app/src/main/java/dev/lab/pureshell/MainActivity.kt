@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -50,6 +51,28 @@ class MainActivity : Activity(), TerminalView.Listener {
         tv = TerminalView(this)
         tv.textSizePx = resources.displayMetrics.density * 15f
         tv.listener = this
+
+        // Soft keyboards cannot send Ctrl chords: a one-shot Ctrl latch (next
+        // typed letter becomes its control byte) plus a direct Ctrl-C button,
+        // the two ways an embedder's user interrupts a foreground command.
+        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val ctrlButton = Button(this).apply { text = "Ctrl" }
+        ctrlButton.setOnClickListener {
+            tv.ctrlLatched = !tv.ctrlLatched
+            ctrlButton.text = if (tv.ctrlLatched) "Ctrl:ON" else "Ctrl"
+            tv.requestFocus()
+        }
+        val ctrlCButton = Button(this).apply { text = "Ctrl-C" }
+        ctrlCButton.setOnClickListener {
+            tv.sendCtrlC()
+            ctrlButton.text = "Ctrl"
+            tv.requestFocus()
+        }
+        keyRow.addView(ctrlButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        keyRow.addView(ctrlCButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(keyRow)
         root.addView(tv, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.MATCH_PARENT

@@ -14,6 +14,13 @@ import android.view.KeyEvent
  */
 object KeyEncoder {
 
+    /** Ctrl+letter -> control byte, shared by the hardware path and the soft-keyboard Ctrl latch. 'A'..'Z' -> 0x01..0x1A, else null. */
+    fun encodeCtrlLetter(c: Char): String? {
+        val up = c.uppercaseChar()
+        if (up !in 'A'..'Z') return null
+        return ((up - 'A' + 1).toChar()).toString()
+    }
+
     fun encode(keyCode: Int, e: KeyEvent): String? {
         // Ctrl+<letter> -> control code. Ctrl-A..Ctrl-Z map to 0x01..0x1A.
         if (e.isCtrlPressed && keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {

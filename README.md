@@ -19,7 +19,7 @@ PureShell is a terminal app that runs a small, permissively-licensed shell nativ
 
 ## Conformance — read this first
 
-The bundled shell is a ~192-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
+The bundled shell is a ~201-line fork/execvp/waitpid loop with `cd`, `pwd`, and `exit` builtins. It is **not** a POSIX shell and does not claim to be one.
 
 Conformance harness (`conformance/run.py`, 18 cases):
 
@@ -61,12 +61,12 @@ Checkable at tag `v1.2.0-rc1` in both repositories:
 
 ## Status
 
-Built, installed, and running on a physical SM-S721B (r12s) whose build reports Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: four untested interaction cases (Ctrl-C, Ctrl-D, resize, UTF-8 wide chars), no SBOM/signed reproducible release yet. The author declaration is signed (see `provenance/PROVENANCE-SHELL.md`).
+Built, installed, and running on a physical SM-S721B (r12s) whose build reports Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: two untested interaction cases (Ctrl-D, UTF-8 wide chars) — Ctrl-C interrupt and rotation resize were tested on-device 2026-12-13 (foreground `sleep` child dies on Ctrl-C, shell survives; size callback fires on rotation), no SBOM/signed reproducible release yet. The author declaration is signed (see `provenance/PROVENANCE-SHELL.md`).
 
 ### Build Artifacts
 
 - **APK**: `debug/app-debug.apk` (898KB) — bundled shell + PTY JNI
-- **Native C shell**: 4,379 bytes (`shell.c`) — Apache 2.0 licensed
+- **Native C shell**: 4,841 bytes (`shell.c`) — Apache 2.0 licensed
 - **PTY library**: 11,832 bytes (`libptyjni.so`)
 - **License audit**: `unzip -l APK | grep -i GPL` = 0 matches
 
@@ -74,7 +74,7 @@ Cross-compiled binaries targeting `aarch64-linux-android` use `/system/bin/linke
 
 ## Scope boundary — what is (and is not) in the APK
 
-The embeddable artifact is the APK only: `libptyjni.so` (11,832 bytes) plus `assets/bin/sh` (10,224 bytes). No compiler, no Tumbleweed userland, and no NDK runtime is bundled in it — verify with `unzip -l app-debug.apk`.
+The embeddable artifact is the APK only: `libptyjni.so` (11,832 bytes) plus `assets/bin/sh` (10,256 bytes). No compiler, no Tumbleweed userland, and no NDK runtime is bundled in it — verify with `unzip -l app-debug.apk`.
 
 The GCC/Clang/NDK toolchains mentioned in lab notes are **build-host tools in the development lab's proot**, used to produce those two binaries. They are not shipped, not fetched at runtime, and not part of the embeddable artifact. The proot/Tumbleweed layer is how this lab builds and tests; an embedder receives only the APK contents above and the GPL audit (`unzip -l APK | grep -i GPL` = 0) applies to that artifact.
 

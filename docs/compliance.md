@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 192 | 4,379 | `wc -l -c` |
+| `shell.c` | 201 | 4,841 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` | 10,224 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` | 10,256 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
 
 ### ELF Header
@@ -70,9 +70,9 @@ Interpreter:     /system/bin/linker64
 
 | Item | Status |
 |------|--------|
-| Ctrl-C handling | Untested |
+| Ctrl-C handling | Tested 2026-12-13 (foreground child dies, shell survives) |
 | Ctrl-D handling | Untested |
-| Terminal resize | Untested |
+| Terminal resize | Tested 2026-12-13 (rotation fires size callback → PTY resize) |
 | UTF-8 wide chars | Untested |
 | Runtime validation | ✅ Done (API functional) |
 | SBOM | Not generated |
@@ -104,11 +104,11 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 192 4379
+# 201 4841
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 10224
+# 10256
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
@@ -116,7 +116,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# libptyjni.so (11832) + assets/bin/sh (10224)
+# libptyjni.so (11832) + assets/bin/sh (10256)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl
