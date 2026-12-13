@@ -44,6 +44,8 @@ with AI assistance under my direction. No shell source was consulted as a refere
 during implementation, and no code was copied. General knowledge of POSIX shell
 behaviour and of fork/exec/waitpid programming informed the implementation.
 
+**Patent Declaration:** Digivas Connect owns patent(s) covering the PureShell PTY/JNI architecture and shell embedding architecture. The Apache-2.0 license (Section 3) grants users a perpetual, worldwide, royalty-free patent license.
+
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 

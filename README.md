@@ -30,9 +30,11 @@ The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY
 
 The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is published in the lab memory wiki (`PURESHELL-CONFORMANCE-20261213.md`) and is the roadmap, in that order.
 
-## Licensing
+## Licensing & IP
 
 Apache License 2.0 (see `LICENSE`). No GPL userland is bundled in the current build; no GPL libraries are mapped in system-shell mode. Bundled mode loads whatever is bundled — re-run the `unzip -l` and `/proc/PID/maps` checks whenever the userland changes. Provenance and the signed author declaration: `provenance/PROVENANCE-SHELL.md`.
+
+**Patent Rights:** PureShell is covered by patent(s) owned by Digivas Connect. The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
 
 ## Pin
 
