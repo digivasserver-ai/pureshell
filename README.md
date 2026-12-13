@@ -13,7 +13,9 @@ The bundled shell is a ~192-line fork/execvp/waitpid loop with `cd`, `pwd`, and 
 Conformance harness (`conformance/run.py`, 18 cases):
 
 - host `/bin/sh` baseline: **18/18** — harness validated
-- bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance
+- bundled custom shell: **5/18** — a measured starting point, not a claim of POSIX compliance.
+
+The 5/18 measures the bundled shell's POSIX surface, not the terminal or the PTY layer, which are separate and verified independently. The harness itself is validated by the host `/bin/sh` baseline at 18/18.
 
 The failure list (quoting, variables, `;`, `&&`/`||`, pipes, redirection, substitution, arithmetic) is published in the lab memory wiki (`PURESHELL-CONFORMANCE-20261213.md`) and is the roadmap, in that order.
 
