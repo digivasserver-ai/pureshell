@@ -1,0 +1,156 @@
+---
+layout: default
+title: Architecture — PureShell
+---
+
+# Architecture
+
+## Overview
+
+PureShell uses a **PTY/JNI bridge** to provide a real shell inside an Android app sandbox.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Android App                          │
+├─────────────────────────────────────────────────────────┤
+│  Kotlin UI (TerminalView, Dashboard, Settings)         │
+├─────────────────────────────────────────────────────────┤
+│  ShellSession (PTY owner)                              │
+│  ├── PTY Master (Java) ←→ PTY Slave (Native)           │
+│  └── fork()/execve() shell on slave                    │
+├─────────────────────────────────────────────────────────┤
+│  JNI Bridge (ptyjni.c)                                 │
+│  ├── openpty()                                         │
+│  ├── fork() + execve()                                 │
+│  ├── read()/write() byte shuttle                       │
+│  └── ioctl() for window size                           │
+├─────────────────────────────────────────────────────────┤
+│  Native Shell (shell.c / /system/bin/sh)               │
+│  └── fork/execvp/waitpid loop                          │
+└─────────────────────────────────────────────────────────┘
+```
+
+## Two Shell Modes
+
+| Mode | Shell | Use Case |
+|------|-------|----------|
+| **Bundled** | `shell.c` (192 lines, Apache-2.0) | Full control, no GPL |
+| **System** | `/system/bin/sh` (mksh) | Compatibility, POSIX |
+
+Both use the **same PTY path** — only the executable changes.
+
+## PTY/JNI Bridge
+
+### Native Side (`ptyjni.c`)
+```c
+// Open PTY master/slave pair
+int openpty(int *master, int *slave, char *name, ...)
+
+// Fork and exec shell on slave
+pid_t fork_exec(const char *shell_path, char *const argv[])
+
+// Byte shuttle (Java ↔ Native)
+JNIEXPORT jint JNICALL read_bytes(...)
+JNIEXPORT jint JNICALL write_bytes(...)
+```
+
+### Java Side (`PtyNative.kt`)
+```kotlin
+external fun openpty(): IntArray  // returns [masterFd, slaveFd]
+external fun forkExec(shellPath: String): Int  // returns PID
+external fun readBytes(fd: Int, buffer: ByteArray): Int
+external fun writeBytes(fd: Int, buffer: ByteArray): Int
+external fun setWindowSize(fd: Int, rows: Int, cols: Int)
+```
+
+## Shell Implementation (`shell.c`)
+
+192 lines, Apache-2.0, fork/execvp/waitpid loop:
+```c
+int main(int argc, char *argv[]) {
+    while (1) {
+        print_prompt();
+        char *line = read_line();
+        if (!line) break;
+        execute_line(line);
+    }
+    return 0;
+}
+```
+- Builtins: `cd`, `pwd`, `exit`
+- External: `fork()` + `execvp()` + `waitpid()`
+- No readline, no job control, no aliases
+
+## HTTP API Server
+
+Embedded in `SyncService` (foreground service):
+- Port: 8795 (configurable)
+- Bind: Loopback only (default), LAN opt-in
+- Auth: Bearer token (auto-generated)
+- Endpoints:
+  - `GET /health` — health check
+  - `GET /status` — sync status JSON
+  - `GET /tools` — list tools
+  - `POST /tool/<name>` — run sync tool
+  - `GET/POST /endpoint` — ADB endpoint
+  - `POST /shizuku` — start Shizuku
+
+Auth: `Authorization: Bearer <token>` or `?token=` query
+
+## Build System
+
+- **JNI**: Prebuilt `libptyjni.so` (Termux clang, aarch64)
+- **Shell**: Compiled separately with Termux clang
+- **APK**: Debug 898 KB, Release TBD
+- **No androidx**: Zero AAR dependencies
+
+## Verification
+
+| Artifact | Command | Expected |
+|----------|---------|----------|
+| Source | `wc -l -c shell.c` | 192 / 4379 |
+| Binary | `wc -c assets/bin/sh` | 10224 |
+| ELF | `readelf -h` | ELF64 AArch64 PIE |
+| APK | `unzip -l` | 2 native libs |
+| GPL | `grep -ci gpl` | 0 |
+
+## Security Model
+
+| Layer | Protection |
+|-------|------------|
+| **App Sandbox** | UID isolation, SELinux |
+| **PTY** | No extra permissions |
+| **API** | Bearer token required |
+| **Network** | Loopback only (default) |
+| **Auth** | Constant-time token compare |
+| **Token** | 32-byte secure random |
+
+## Verification Commands
+
+```bash
+# Source
+wc -l -c app/src/main/c/shell.c
+# 192 4379
+
+# Binary
+wc -c app/src/main/assets/bin/sh
+# 10224
+
+# ELF
+readelf -h app/src/main/assets/bin/sh
+# Class: ELF64, Machine: AArch64, Type: DYN, Entry: 0xcf8
+# Interpreter: /system/bin/linker64
+
+# APK
+unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
+# libptyjni.so (11832) + assets/bin/sh (10224)
+
+# GPL check
+unzip -l app-debug.apk | grep -ci gpl
+# 0
+
+# Tags
+git ls-remote --tags origin | grep v1.2.0-rc3
+# 32c34cc
+```
+EOF

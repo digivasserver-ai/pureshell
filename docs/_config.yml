@@ -1,0 +1,65 @@
+title: PureShell
+description: "Shell as a Capability for Android — Apache-2.0, embeddable, no root, no GPL"
+url: "https://digivasserver-ai.github.io"
+baseurl: "/pureshell"
+github_username: digivasserver-ai
+repository: digivasserver-ai/pureshell
+
+# Build settings
+markdown: kramdown
+highlighter: rouge
+theme: minima
+plugins:
+  - jekyll-feed
+  - jekyll-sitemap
+  - jekyll-seo-tag
+
+# Custom settings
+pureShell:
+  version: "1.2.0-rc3"
+  tagline: "Shell as a Capability for Android"
+  license: "Apache-2.0"
+  patent: "Patent pending (Digivas Connect)"
+  repo: "https://github.com/digivasserver-ai/pureshell"
+  email: "hello@digivas.io"
+
+# Navigation
+header_pages:
+  - index.md
+  - getting-started.md
+  - architecture.md
+  - api.md
+  - compliance.md
+  - brand.md
+  - patent.md
+
+# Exclude from processing
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor
+  - .git
+  - .github
+  - scripts
+  - tools
+  - app/build
+  - app/src/main/c
+  - app/src/main/java
+  - app/src/main/kotlin
+  - app/src/main/res
+  - app/src/main/assets
+  - app/src/main/AndroidManifest.xml
+  - app/build.gradle.kts
+  - settings.gradle.kts
+  - gradle.properties
+  - gradlew
+  - gradlew.bat
+  - gradle
+  - .gradle
+  - .idea
+  - *.iml
+  - local.properties
+  - *.md.bak
+  - .DS_Store
+EOF

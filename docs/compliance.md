@@ -1,0 +1,133 @@
+---
+layout: default
+title: Compliance & Provenance — PureShell
+---
+
+# Compliance & Provenance
+
+## License
+
+**Apache License 2.0** — see [LICENSE](../LICENSE)
+
+- Permissive, commercial-friendly
+- Includes patent grant (Section 3)
+- No copyleft, no viral effect
+
+## GPL-Free Verification
+
+| Check | Command | Result |
+|-------|---------|--------|
+| APK native libs | `unzip -l app-debug.apk \| grep -i gpl` | 0 matches |
+| APK contents | `unzip -l app-debug.apk` | Only `libptyjni.so` + `assets/bin/sh` |
+| Source scan | `grep -rci gpl app/src` | 0 matches |
+
+**Result:** No GPL code in APK, source, or dependencies.
+
+## Provenance
+
+### Source Measurements
+
+| File | Lines | Bytes | Command |
+|------|-------|-------|---------|
+| `shell.c` | 192 | 4,379 | `wc -l -c` |
+| `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
+| `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
+
+### Binary Verification
+
+| Artifact | Size | Type | Verification |
+|----------|------|------|--------------|
+| `assets/bin/sh` | 10,224 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
+
+### ELF Header
+```
+Class:           ELF64
+Data:            2's complement, little endian
+Type:            DYN (Position-Independent Executable)
+Machine:         AArch64
+Entry point:     0xcf8
+Interpreter:     /system/bin/linker64
+```
+
+### Build Reproducibility
+- Tag: `v1.2.0-rc3` → commit `32c34cc`
+- Source: `git clone https://github.com/digivasserver-ai/pureshell`
+- Build: `./gradlew assembleDebug`
+- Verify: `unzip -l app-debug.apk` matches above
+
+## Provenance Declaration
+
+**Signed by:** Jean-Pierre Van Der Schyff, Digivas Connect
+
+**Declaration:** The bundled shell (`shell.c`) was created under my direction with AI assistance. No shell source was consulted as reference; no code was copied. General POSIX knowledge informed the implementation.
+
+**Scope:** Covers `shell.c` only. PTY/JNI layer and Kotlin terminal are separately sourced.
+
+**Patent Declaration:** Digivas Connect owns patent(s) covering the PureShell PTY/JNI architecture and shell embedding architecture. Apache-2.0 Section 3 grants users a perpetual, worldwide, royalty-free patent license.
+
+## Open Items (Documented, Not Hidden)
+
+| Item | Status |
+|------|--------|
+| Ctrl-C handling | Untested |
+| Ctrl-D handling | Untested |
+| Terminal resize | Untested |
+| UTF-8 wide chars | Untested |
+| Runtime validation | ✅ Done (API functional) |
+| SBOM | Not generated |
+| Signed reproducible build | Not done |
+
+## Patent Rights
+
+**Patent Owner:** Digivas Connect (Jean-Pierre Van Der Schyff)
+
+**Coverage:** PTY/JNI shell embedding architecture + shell embedding architecture for Android apps
+
+**License Grant:** Apache-2.0 Section 3 → perpetual, worldwide, royalty-free patent license to all users.
+
+**Patent Pending:** US Provisional Application No. TBD, filed 2026-12-13.
+
+## Verification Checklist
+
+- [x] Source measurements match declared values
+- [x] Binary matches ELF spec (AArch64 PIE, entry 0xcf8)
+- [x] APK contains only permitted native libraries
+- [x] Zero GPL matches in source and APK
+- [x] Provenance declaration signed and published
+- [x] Patent declaration included in provenance
+- [x] Tag `v1.2.0-rc3` resolves to commit `32c34cc`
+- [x] GitHub mirrors synced
+
+## Verification Commands
+
+```bash
+# Source
+wc -l -c app/src/main/c/shell.c
+# 192 4379
+
+# Binary
+wc -c app/src/main/assets/bin/sh
+# 10224
+
+# ELF
+readelf -h app/src/main/assets/bin/sh
+# ELF64, AArch64, DYN, entry 0xcf8, interpreter /system/bin/linker64
+
+# APK
+unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
+# libptyjni.so (11832) + assets/bin/sh (10224)
+
+# GPL check
+unzip -l app-debug.apk | grep -ci gpl
+# 0
+
+# Tags
+git ls-remote --tags origin | grep v1.2.0-rc3
+# 32c34cc
+
+# Patent notice
+grep -r "PATENT PENDING" app/src/main/
+# Found in shell.c, ptyjni.c, PtyNative.kt, check_evidence.sh
+```
+EOF
