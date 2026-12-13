@@ -18,6 +18,14 @@ for i in 1 2 3; do
   if gradle --no-daemon :app:assembleDebug >> "$LOG" 2>&1; then
     echo "BUILD OK on attempt $i" >> "$LOG"
     ls -la app/build/outputs/apk/debug/ >> "$LOG" 2>&1
+    # Measurement gate: doc-stated numbers (shell.c bytes, binary sizes,
+    # ELF entry, APK inventory) must match live artifacts, or the build
+    # that changed them fails here instead of drifting silently.
+    if ! bash tools/verify_measurements.sh >> "$LOG" 2>&1; then
+      echo "MEASUREMENT VERIFY FAILED (see $LOG)" >> "$LOG"
+      exit 1
+    fi
+    echo "MEASUREMENTS VERIFIED" >> "$LOG"
     exit 0
   fi
   echo "attempt $i failed; see $LOG" >> "$LOG"

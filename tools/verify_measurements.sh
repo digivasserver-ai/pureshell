@@ -29,7 +29,9 @@ check "entry point" "$ENTRY" "$EXPECTED_ENTRY"
 # Docs must state the same source byte count (comma or plain form).
 for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.md docs/getting-started.md docs/architecture.md; do
   if grep -q '4,897\|4897' "$ROOT/$f"; then echo "OK   $f states 4897"; else echo "FAIL $f does not state 4897"; fail=1; fi
-  if grep -q '4,841\|4841' "$ROOT/$f"; then echo "FAIL $f still states stale 4841"; fail=1; fi
+  # Historical "4,841 -> 4,897" change notes are exempt; a bare stale
+  # measurement statement is not.
+  if grep '4,841\|4841' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897'; then echo "FAIL $f still states stale 4841"; fail=1; fi
 done
 
 # Native inventory: every size+name in the APK must match the expected set,

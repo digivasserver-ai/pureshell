@@ -143,7 +143,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# libptyjni.so (11832) + assets/bin/sh (10256)
+# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (10256/8268/7472/9576)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl
