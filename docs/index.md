@@ -93,7 +93,8 @@ val response = client.get("http://localhost:8795/health",
 - [API Reference](api.md) — Endpoints, auth, examples
 - [Compliance](compliance.md) — License, GPL-free proof, provenance
 - [Brand](brand.md) — Vision, use cases, roadmap
-- [Patent](patent.md) — Patent pending, Apache-2.0 grant
+- [Patent](patent.md) — Patent applications in preparation (not filed), Apache-2.0 grant
+- [Security](security.md) — Threat model, controls, residual risks
 
 ## License
 

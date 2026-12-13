@@ -32,6 +32,7 @@ header_pages:
   - compliance.md
   - brand.md
   - patent.md
+  - security.md
 
 # Exclude from processing
 exclude:

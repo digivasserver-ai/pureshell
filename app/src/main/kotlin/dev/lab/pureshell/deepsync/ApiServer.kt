@@ -148,7 +148,19 @@ class ApiServer private constructor(
                 // The scheme is case-insensitive (RFC 7235): take whatever follows
                 // the first space, so "Bearer", "bearer" and a bare token all work.
                 val provided = authHeader?.let { it.substringAfter(' ', it).trim() } ?: query["token"]
-                !token.isNullOrBlank() && provided == token
+                // Constant-time compare so a co-resident loopback client cannot
+                // oracle the token byte-by-byte from response timing.
+                !token.isNullOrBlank() && provided != null &&
+                    java.security.MessageDigest.isEqual(
+                        provided.toByteArray(Charsets.UTF_8),
+                        token.toByteArray(Charsets.UTF_8)
+                    )
+            }
+            if (!tokenOk) {
+                // Cheap online-guessing friction: small fixed delay on auth
+                // failure. The token is 128-bit random, so this is defence in
+                // depth against scanners, not the primary control.
+                try { Thread.sleep(120) } catch (_: Exception) {}
             }
 
             val response = when {
