@@ -267,6 +267,16 @@ else
   echo "OK   conformance harness cases ($HARNESS_COUNT >= 18)"
 fi
 
+# Bootstrap must fingerprint the packaged asset. A bare "already extracted" stamp
+# (or no stamp at all) means an updated APK can keep executing the previous build's
+# shell binary - observed on device 2026-12-13 (APK asset 32,136 B, disk 11,144 B).
+BOOTSTRAP="$ROOT/app/src/main/java/dev/lab/pureshell/Bootstrap.kt"
+if grep -q 'assetFingerprint' "$BOOTSTRAP" && grep -q 'stamp.writeText' "$BOOTSTRAP"; then
+  echo "OK   bootstrap fingerprints the packaged shell asset"
+else
+  echo "FAIL bootstrap no longer fingerprints the asset (stale shell after APK update)"; fail=1
+fi
+
 # Docs must use the static PureShell facade, not the removed instance/Session forms.
 if grep -rqE 'PureShell\.instance|shell\.(run|runStreaming|openSession|runScript)\(|session\.onOutput' "$ROOT/docs"; then
   echo "FAIL stale documented API call found (instance/shell/session.onOutput)"; fail=1
