@@ -73,7 +73,7 @@ val response = client.get("http://localhost:8795/health",
 | **PTY/JNI** | Real PTY, real shell semantics |
 | **Local HTTP API** | Bearer token auth, REST endpoints |
 | **Dual Mode** | Bundled shell (263 lines) or system `/system/bin/sh` |
-| **Patent Protected** | Patent pending (Digivas Connect), Apache-2.0 patent grant |
+| **Patent Strategy** | Applications in preparation (Digivas Connect), Apache-2.0 §3 grant |
 
 ## Verified Artifacts
 
