@@ -61,7 +61,7 @@ Checkable at tag `v1.2.0-rc1` in both repositories:
 
 ## Status
 
-Built, installed, and running on a physical SM-S721B (r12s) whose build reports Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: two untested interaction cases (Ctrl-D, UTF-8 wide chars) — Ctrl-C interrupt and rotation resize were tested on-device 2026-12-13 (foreground `sleep` child dies on Ctrl-C, shell survives; size callback fires on rotation), no SBOM/signed reproducible release yet. The author declaration is signed (see `provenance/PROVENANCE-SHELL.md`).
+Built, installed, and running on a physical SM-S721B (r12s) whose build reports Android 17 / SDK 37. Lab-grade and honest about its limits — not a production release. Open items, all documented rather than hidden: UTF-8 wide-char *rendering* is implemented (decoder + wcwidth in `TerminalEmulator`) and host-tested, but not yet device-verified visually; Ctrl-C interrupt, Ctrl-D flush/exit, and rotation resize were tested on-device 2026-12-13 (foreground `sleep` child dies on Ctrl-C, shell survives; Ctrl-D mid-line executes the buffered line, Ctrl-D at an empty prompt exits cleanly; size callback fires on rotation). No SBOM/signed reproducible release yet. The author declaration is signed (see `provenance/PROVENANCE-SHELL.md`).
 
 ### Build Artifacts
 

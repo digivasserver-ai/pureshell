@@ -86,9 +86,9 @@ Interpreter:     /system/bin/linker64
 | Item | Status |
 |------|--------|
 | Ctrl-C handling | Tested 2026-12-13 (foreground child dies, shell survives) |
-| Ctrl-D handling | Untested |
+| Ctrl-D handling | Tested 2026-12-13 (mid-line flush executes; empty-prompt exits code=0; host PTY + on-device) |
 | Terminal resize | Tested 2026-12-13 (rotation fires size callback → PTY resize) |
-| UTF-8 wide chars | Untested |
+| UTF-8 wide chars | Decoder + wcwidth implemented; host-tested (JVM). On-device visual render not yet verified |
 | Runtime validation | ✅ Done (API functional) |
 | SBOM | Not generated |
 | Signed reproducible build | Not done |
