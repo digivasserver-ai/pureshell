@@ -31,5 +31,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":pureshell-sdk"))
+    // Consume the SDK exactly as an external embedder would: published AAR
+    // from a Maven repository (mavenLocal here; Maven Central at GA),
+    // NOT the sibling :pureshell-sdk project. Proof of embeddability.
+    implementation("com.digivas.pureshell:pureshell:1.2.0-rc4")
 }
