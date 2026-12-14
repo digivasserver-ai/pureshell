@@ -11,6 +11,7 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testNamespace = "dev.lab.pureshell.test"
     }
 
     sourceSets["main"].jniLibs.srcDir("src/main/prebuilt")
