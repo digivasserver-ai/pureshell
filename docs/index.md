@@ -10,14 +10,14 @@ description: "Shell as a Capability for Android — Apache-2.0, embeddable, no r
   <p class="subtitle">Apache-2.0 · No Root · No GPL · Embeddable</p>
   
   <div class="badges">
-    <a href="https://github.com/digivasserver-ai/pureshell/releases/tag/v1.2.0-rc3">
-      <img src="https://img.shields.io/badge/version-1.2.0--rc3-blue" alt="Version">
+    <a href="https://github.com/digivasserver-ai/pureshell/releases/tag/v1.2.0-rc4">
+      <img src="https://img.shields.io/badge/version-1.2.0--rc4-blue" alt="Version">
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License">
     </a>
-    <a href="https://github.com/digivasserver-ai/pureshell/tree/v1.2.0-rc3">
-      <img src="https://img.shields.io/badge/tag-v1.2.0--rc3-orange" alt="Tag">
+    <a href="https://github.com/digivasserver-ai/pureshell/tree/v1.2.0-rc4">
+      <img src="https://img.shields.io/badge/tag-v1.2.0--rc4-orange" alt="Tag">
     </a>
     <a href="https://github.com/digivasserver-ai/pureshell/actions">
       <img src="https://img.shields.io/badge/build-passing-brightgreen" alt="Build">
@@ -81,8 +81,8 @@ val response = client.get("http://localhost:8795/health",
 |----------|------|--------------|
 | `shell.c` | 1844 lines / 62,453 bytes | `wc -l -c` |
 | `assets/bin/sh` | 32,136 bytes | ELF64 AArch64 PIE |
-| `libptyjni.so` | 12,208 bytes | PTY/JNI bridge |
-| APK | 898 KB | `unzip -l` = no GPL |
+| `libptyjni.so` (arm64-v8a) | 12,208 bytes | PTY/JNI bridge |
+| APK (signed release) | 801 KB | `unzip -l` = no GPL |
 
 [View Verification Commands →](getting-started.md#verification)
 
