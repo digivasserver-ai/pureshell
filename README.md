@@ -1,8 +1,8 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
-    <img alt="PureShell — Shell as a Capability for Android" src="assets/hero-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg">
+    <img alt="PureShell — Shell as a Capability for Android" src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg" width="100%">
   </picture>
 
   <p>
@@ -25,13 +25,39 @@
 
 ---
 
+## 🎨 Visual Assets (HTML Source)
+
+The animated demo and hero banners are available as direct HTML sources:
+
+| Asset | HTML Source | Direct Link |
+|-------|-------------|-------------|
+| **Animated Demo (GIF)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/animated-active-smooth.gif" alt="PureShell ACTIVE demo" width="720">` | [animated-active-smooth.gif](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/animated-active-smooth.gif) |
+| **Hero Banner (Light)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg" alt="PureShell Hero" width="100%">` | [hero-light.svg](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg) |
+| **Hero Banner (Dark)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg" alt="PureShell Hero" width="100%">` | [hero-dark.svg](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg) |
+
+**Embedding example:**
+```html
+<!-- Light/Dark adaptive hero -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg">
+  <img alt="PureShell — Shell as a Capability for Android" src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg" width="100%">
+</picture>
+```
+
+---
+
 > [!TIP]
 > **PureShell** is not a terminal app — it's a **shell capability** you embed. One Gradle line gives your Android app a real, programmable shell with a local HTTP API. No root, no proot, no GPL.
 
 ## Visual Demo
 
 <div align="center">
-  <img src="animated-active-smooth.gif" alt="PureShell ACTIVE demo" width="600" />
+  <a href="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/animated-active-smooth.gif" target="_blank">
+    <img src="animated-active-smooth.gif" alt="PureShell ACTIVE demo — click to view full size" width="720" style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);" />
+  </a>
+  <br />
+  <em>Click the demo to view full-size · Recorded on SM-S721B (Android 17)</em>
 </div>
 
 > [!IMPORTANT]
