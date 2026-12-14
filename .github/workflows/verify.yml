@@ -52,16 +52,16 @@ jobs:
           chmod +x conformance/*.py
           chmod +x conformance/*.sh
 
-      - name: Build native libraries and bundled shells
+      - name: Verify committed native prebuilts
         run: |
-          bash tools/build_pty.sh
-          bash tools/build_abi_variants.sh
-          "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" \
-            --target=aarch64-linux-android23 \
-            --sysroot="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot" \
-            -O2 -ffile-prefix-map="$PWD=." -fmacro-prefix-map="$PWD=." -Wl,--build-id=none \
-            -o app/src/main/assets/bin/sh app/src/main/c/shell.c
-          chmod 755 app/src/main/assets/bin/sh
+          # Native libraries and shell are committed prebuilts (reproducible);
+          # CI does NOT rebuild them (toolchain drift would change sizes).
+          # Rebuild manually with: tools/build_pty.sh + tools/build_abi_variants.sh
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -f "app/src/main/prebuilt/$abi/libptyjni.so" || { echo "MISSING app prebuilt $abi/libptyjni.so"; exit 1; }
+            test -f "pureshell-sdk/src/main/assets/bin/$abi/sh" || { echo "MISSING SDK shell $abi/sh"; exit 1; }
+          done
+          echo "Committed prebuilts present for all 4 ABIs"
 
       - name: Build APK
         run: |

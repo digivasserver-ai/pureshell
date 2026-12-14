@@ -4,5 +4,5 @@ local.properties
 *.bak*
 *.tmp
 .kotlin/
-app/src/main/prebuilt/
+# Shell binaries: copied from pureshell-sdk at build time (copyShellBinaries task)
 app/src/main/assets/bin/
