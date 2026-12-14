@@ -5,7 +5,8 @@
 # script is invoked under that convention by callers.
 # Update EXPECTED_* in the same commit whenever shell.c intentionally changes.
 set -eu
-ROOT=/root/pureshell
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+[ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
 EXPECTED_LINES=1844
 EXPECTED_SRC_BYTES=62453
 EXPECTED_BIN_BYTES=46696
@@ -67,7 +68,7 @@ fi
 # minSdk: docs/getting-started.md says "API 26+", build must have minSdk = 26
 DOC_MINSDK=$(grep -oP 'API \K[0-9]+' "$ROOT/docs/getting-started.md" | head -1)
 APP_MINSDK=$(grep -oP 'minSdk\s*=\s*\K[0-9]+' "$ROOT/app/build.gradle.kts" | head -1)
-SDK_MINSDK=$(grep -oP 'minSdk\s*=\s*\K[0-9]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1)
+SDK_MINSDK=$(grep -oP 'minSdk\s*=\s*\K[0-9]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1) # $ROOT-relative (was /root/pureshell/...)
 check "docs minSdk" "$DOC_MINSDK" "26"
 check "app minSdk" "$APP_MINSDK" "26"
 check "sdk minSdk" "$SDK_MINSDK" "26"
