@@ -92,6 +92,23 @@ class MainActivity : Activity(), TerminalView.Listener {
         keyRow.addView(ctrlDButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(keyRow)
+        // Privilege test (own-code Shizuku client, PrivClient.kt): requests the
+        // Shizuku binder, asks permission (owner taps Allow), runs `id` as shell.
+        val privButton = Button(this).apply {
+            text = "Priv"
+            setOnClickListener {
+                status.text = "priv: requesting Shizuku binder…"
+                Thread {
+                    val res = try {
+                        PrivClient.runCommand(this@MainActivity, filesDir,
+                            arrayOf("/system/bin/sh", "-c", "id"), null, null)
+                    } catch (e: Exception) { "FAIL exc: $e" }
+                    runOnUiThread { status.text = "priv: $res" }
+                }.start()
+            }
+        }
+        keyRow.addView(privButton)
+
         root.addView(tv, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.MATCH_PARENT
