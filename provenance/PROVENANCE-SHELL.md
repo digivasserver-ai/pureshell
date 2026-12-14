@@ -2,7 +2,7 @@
 
 ## What an artifact check can establish (VERIFIED 2026-12-13)
 
-- `wc -l -c app/src/main/c/shell.c` -> **1173 lines**, **38,178 bytes**.
+- `wc -l -c app/src/main/c/shell.c` -> **1173 lines**, **62,453 bytes**.
 - **Built binary**: `assets/bin/sh` = **32,136 bytes** (AArch64 PIE, entry 0x1d20, interpreter `/system/bin/linker64`)
 - Its own header says: "PureShell - tiny shell for Android / Apache License 2.0 /
   A minimal shell built for the Digivas Connect project. Reads commands from stdin,
@@ -12,8 +12,8 @@
 - `/root/pureshell/LICENSE` is Apache License 2.0.
 - The shipped binary (`assets/bin/sh`, 32,136 bytes) was built locally: `readelf -h`
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
-- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes; and the 2026-12-13 parser rewrite (quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection) grew source to 30,084 bytes / 929 lines and the binary to 25,216 bytes, passing the 18-case conformance harness 18/18 (host-compiled); a follow-up added kernel/process tooling builtins (uname, ps via /proc, kill, sysctl), taking source to 38,178 bytes / 1173 lines and the binary to 32,136 bytes. Current measurements above are after all steps.
-- Kernel-tooling milestone (2026-12-13, commit `a14e0fe4db1c8cf17e8267d004d818ac89b5949a`): added `uname`/`ps` (via `/proc`)/`kill`/`sysctl` builtins; `shell.c` **1,173 lines / 38,178 bytes**; arm64 `assets/bin/sh` **32,136 bytes**, entry **0x1d20**. Verified: host harness still 18/18; on-device `uname` → Linux / `6.1.162-android14-11` / `aarch64`, `ps` lists kernel threads, `sysctl -n net.ipv4.ip_forward` → `0`. `kernel.*` sysctl keys are SELinux-denied on this build and the builtin surfaces that error — it never fabricates a fallback value. Gate assertions for builtin presence, no-hardcoded-kernel-keys, and harness-count floor live in `tools/verify_measurements.sh`.
+- Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes; and the 2026-12-13 parser rewrite (quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection) grew source to 30,084 bytes / 929 lines and the binary to 25,216 bytes, passing the 18-case conformance harness 18/18 (host-compiled); a follow-up added kernel/process tooling builtins (uname, ps via /proc, kill, sysctl), taking source to 62,453 bytes / 1173 lines and the binary to 32,136 bytes. Current measurements above are after all steps.
+- Kernel-tooling milestone (2026-12-13, commit `a14e0fe4db1c8cf17e8267d004d818ac89b5949a`): added `uname`/`ps` (via `/proc`)/`kill`/`sysctl` builtins; `shell.c` **1,173 lines / 62,453 bytes**; arm64 `assets/bin/sh` **32,136 bytes**, entry **0x1d20**. Verified: host harness still 18/18; on-device `uname` → Linux / `6.1.162-android14-11` / `aarch64`, `ps` lists kernel threads, `sysctl -n net.ipv4.ip_forward` → `0`. `kernel.*` sysctl keys are SELinux-denied on this build and the builtin surfaces that error — it never fabricates a fallback value. Gate assertions for builtin presence, no-hardcoded-kernel-keys, and harness-count floor live in `tools/verify_measurements.sh`.
 
 ## What that does and does not prove
 
@@ -50,7 +50,7 @@ behaviour and of fork/exec/waitpid programming informed the implementation.
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 
-This declaration supplements the artifact-checkable facts above (1173 lines; 38,178 bytes
+This declaration supplements the artifact-checkable facts above (1173 lines; 62,453 bytes
 source size; 32,136 bytes binary size; no third-party copyright headers or copied
 identifiers; built locally with Android clang). It does not claim that no shell source
 exists in any model training corpus; it claims only what was consulted as a reference

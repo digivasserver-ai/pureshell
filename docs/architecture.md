@@ -108,7 +108,7 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 
 | Artifact | Command | Expected |
 |----------|---------|----------|
-| Source | `wc -l -c shell.c` | 1173 / 38178 |
+| Source | `wc -l -c shell.c` | 1173 / 62453 |
 | Binary | `wc -c assets/bin/sh` | 32136 |
 | ELF | `readelf -h` | ELF64 AArch64 PIE |
 | APK | `unzip -l` | 8 native artifacts (4 ABI `libptyjni.so` + 4 ABI `sh`) |
@@ -130,7 +130,7 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 1173 38178
+# 1173 62453
 
 # Binary
 wc -c app/src/main/assets/bin/sh

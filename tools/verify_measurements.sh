@@ -28,7 +28,7 @@ check "entry point" "$ENTRY" "$EXPECTED_ENTRY"
 
 # Docs must state the same source byte count (comma or plain form).
 for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.md docs/getting-started.md docs/architecture.md; do
-  if grep -q '38,178\|38178' "$ROOT/$f"; then echo "OK   $f states 38178"; else echo "FAIL $f does not state 38178"; fail=1; fi
+  if grep -q '62,453\|62453' "$ROOT/$f"; then echo "OK   $f states 62453"; else echo "FAIL $f does not state 62453"; fail=1; fi
   # Historical "4,841 -> 4,897" change notes are exempt; a bare stale
   # measurement statement is not.
   if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
