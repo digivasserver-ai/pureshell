@@ -15,9 +15,16 @@ mkdir -p "$(dirname "$LOG")"
 # Offline-friendly: keep Gradle's own network use minimal and cache in a fixed place.
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
 
+# Lab-only aapt2 override (Termux aarch64); absent on x86_64 CI runners, where
+# AGP downloads aapt2 from Maven instead.
+AAPT2OVERRIDE=""
+if [ -x /data/data/com.termux/files/usr/bin/aapt2 ]; then
+  AAPT2OVERRIDE="-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2"
+fi
+
 for i in 1 2 3; do
   echo "=== gradle attempt $i ===" >> "$LOG"
-  if gradle --no-daemon :app:assembleDebug >> "$LOG" 2>&1; then
+  if gradle --no-daemon $AAPT2OVERRIDE :app:assembleDebug >> "$LOG" 2>&1; then
     echo "BUILD OK on attempt $i" >> "$LOG"
     ls -la app/build/outputs/apk/debug/ >> "$LOG" 2>&1
     # Measurement gate: doc-stated numbers (shell.c bytes, binary sizes,
