@@ -108,7 +108,13 @@ class ShellSession(
                             return
                         }
                     }
-                    if (eagain < 100) Thread.sleep(5) else Thread.sleep(50)
+                    try {
+                        if (eagain < 100) Thread.sleep(5) else Thread.sleep(50)
+                    } catch (_: InterruptedException) {
+                        // Thread was interrupted (e.g., during stop()), exit gracefully
+                        running = false
+                        return
+                    }
                 }
             }
         }
