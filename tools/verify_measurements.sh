@@ -8,8 +8,8 @@ set -eu
 ROOT=/root/pureshell
 EXPECTED_LINES=1844
 EXPECTED_SRC_BYTES=62453
-EXPECTED_BIN_BYTES=38072
-EXPECTED_ENTRY=0x1fd8
+EXPECTED_BIN_BYTES=46696
+EXPECTED_ENTRY=0x24d8
 
 fail=0
 check() { # name actual expected
@@ -37,11 +37,11 @@ done
 # Native inventory: every size+name in the APK must match the expected set.
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
-11832 lib/arm64-v8a/libptyjni.so
-37076 assets/bin/x86/sh
-38072 assets/bin/sh
-39188 assets/bin/armeabi-v7a/sh
-40600 assets/bin/x86_64/sh
+12208 lib/arm64-v8a/libptyjni.so
+45988 assets/bin/x86/sh
+46696 assets/bin/sh
+49224 assets/bin/armeabi-v7a/sh
+49152 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)

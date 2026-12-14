@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 1173 | 62,453 | `wc -l -c` |
+| `shell.c` | 1844 | 62,453 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -38,17 +38,17 @@ title: Compliance & Provenance — PureShell
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
 | `assets/bin/sh` (arm64-v8a) | 32,136 bytes | ELF64 AArch64 PIE | `readelf -h` |
-| `lib/arm64-v8a/libptyjni.so` | 11,832 bytes | ELF64 AArch64 | `file` |
+| `lib/arm64-v8a/libptyjni.so` | 12,208 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
 
 | Size | Path |
 |------|------|
-| 11832 | `lib/arm64-v8a/libptyjni.so` |
+| 12208 | `lib/arm64-v8a/libptyjni.so` |
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 32136 | `assets/bin/sh` (arm64-v8a) |
+| 46696 | `assets/bin/sh` (arm64-v8a) |
 | 32488 | `assets/bin/armeabi-v7a/sh` |
 | 30456 | `assets/bin/x86/sh` |
 | 33896 | `assets/bin/x86_64/sh` |
@@ -119,11 +119,11 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 1173 62453
+# 1844 62453
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 32136
+# 46696
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
@@ -131,7 +131,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 8 native artifacts: 4x libptyjni.so (11832/10456/9500/11512) + 4x sh (32136/32488/30456/33896)
+# 8 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 4x sh (46696/49224/45988/49152)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

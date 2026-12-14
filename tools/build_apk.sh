@@ -3,15 +3,17 @@
 # shell pipeline of hundreds of small processes, but daemon startup and aapt2/d8
 # subprocesses still get killed occasionally - hence the retry.
 set -u
-export ANDROID_HOME=/root/android-sdk
-export ANDROID_SDK_ROOT=/root/android-sdk
-cd /root/pureshell
+# Default to the lab paths, but respect CI-provided env (GitHub runner has no /root SDK).
+export ANDROID_HOME="${ANDROID_HOME:-/root/android-sdk}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+cd "$(dirname "$0")/.." 2>/dev/null || cd /root/pureshell
 
 LOG=/tmp/opencode/apk_build.log
+mkdir -p "$(dirname "$LOG")"
 : > "$LOG"
 
 # Offline-friendly: keep Gradle's own network use minimal and cache in a fixed place.
-export GRADLE_USER_HOME=/root/.gradle
+export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
 
 for i in 1 2 3; do
   echo "=== gradle attempt $i ===" >> "$LOG"

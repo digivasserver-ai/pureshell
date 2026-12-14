@@ -44,7 +44,7 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 1173 lines / 62,453 bytes
+# 1844 lines / 62,453 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh

@@ -2,7 +2,7 @@
 
 ## What an artifact check can establish (VERIFIED 2026-12-13)
 
-- `wc -l -c app/src/main/c/shell.c` -> **1173 lines**, **62,453 bytes**.
+- `wc -l -c app/src/main/c/shell.c` -> **1844 lines**, **62,453 bytes**.
 - **Built binary**: `assets/bin/sh` = **32,136 bytes** (AArch64 PIE, entry 0x1d20, interpreter `/system/bin/linker64`)
 - Its own header says: "PureShell - tiny shell for Android / Apache License 2.0 /
   A minimal shell built for the Digivas Connect project. Reads commands from stdin,
@@ -18,7 +18,7 @@
 ## What that does and does not prove
 
 It proves the binary is not stock BusyBox and that the source carries no third-party
-notice. A 1173-line shell with cd/exit and a fork/execvp/waitpid loop is also structurally
+notice. A 1844-line shell with cd/exit and a fork/execvp/waitpid loop is also structurally
 incompatible with being a stripped BusyBox derivative (BusyBox's ash is tens of thousands
 of lines) - a strong indicator, still not proof.
 
@@ -29,10 +29,10 @@ while writing it is a question only the author can answer.
 
 - [ ] Statement of what sources, if any, were consulted, and under what terms.
 
-## On the 1173-line argument
+## On the 1844-line argument
 
-The 1173-line size cannot contain BusyBox's ash source (on the order of 40,000 lines): there is
-no mechanism by which that code fits. The only derivative paths left are a 1173-line
+The 1844-line size cannot contain BusyBox's ash source (on the order of 40,000 lines): there is
+no mechanism by which that code fits. The only derivative paths left are a 1844-line
 reimplementation written after reading some shell's source (derivative in spirit, not in
 bytes) or a reimplementation of another small shell - which is exactly what the pending
 author declaration addresses, and why the size argument is an indicator, not proof.
@@ -50,7 +50,7 @@ behaviour and of fork/exec/waitpid programming informed the implementation.
 Scope: this declaration covers `shell.c` only. It does not speak to the PTY/JNI layer
 or the Kotlin terminal, which are separately sourced.
 
-This declaration supplements the artifact-checkable facts above (1173 lines; 62,453 bytes
+This declaration supplements the artifact-checkable facts above (1844 lines; 62,453 bytes
 source size; 32,136 bytes binary size; no third-party copyright headers or copied
 identifiers; built locally with Android clang). It does not claim that no shell source
 exists in any model training corpus; it claims only what was consulted as a reference

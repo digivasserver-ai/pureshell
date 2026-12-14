@@ -12,8 +12,10 @@
 #   app/src/main/prebuilt/armeabi-v7a/libptyjni.so
 #   app/src/main/assets/bin/armeabi-v7a/sh
 set -eu
-ROOT=/root/pureshell
-NDK=/root/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+[ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
+export ANDROID_HOME="${ANDROID_HOME:-/root/android-sdk}"
+NDK="${NDK:-$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64}"
 CLANG="$NDK/bin/clang"
 SYSROOT="$NDK/sysroot"
 JAVA_HOME="${JAVA_HOME:-/data/data/com.termux/files/usr/lib/jvm/java-17-openjdk}"
