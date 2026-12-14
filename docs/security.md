@@ -19,7 +19,7 @@ This page states the threat model honestly, including what is **not** protected.
 
 | Attacker | Capability | Result today |
 |----------|-----------|--------------|
-| **Co-resident malicious app** (no special permission) | Can open TCP connections to loopback — loopback is shared across apps on Android, it is **not** a trust boundary | Blocked unless it obtains the token: 128-bit random token required on every endpoint, constant-time compare (`MessageDigest.isEqual`). It cannot read this app's private prefs on a release build. Known residual: the handler is thread-per-connection, so a parallel flood can exhaust threads (the 120 ms failure delay worsens held-thread time — see Controls) |
+| **Co-resident malicious app** (no special permission) | Can open TCP connections to loopback — loopback is shared across apps on Android, it is **not** a trust boundary | Blocked unless it obtains the token: 256-bit random token required on every endpoint, constant-time compare (`MessageDigest.isEqual`). It cannot read this app's private prefs on a release build. Known residual: the handler is thread-per-connection, so a parallel flood can exhaust threads (the 120 ms failure delay worsens held-thread time — see Controls) |
 | **LAN attacker** | Can reach the API only if the user explicitly enables LAN binding in Settings | Loopback-only by default. If LAN binding is on and the token leaks, the attacker gets tool execution — treat LAN mode as trusted-network only |
 | **Person with the phone / adb access** | On a **debuggable** build, `run-as <pkg>` can read prefs and extract the token | The shipped lab artifact is a debug build. A release build (`debuggable=false`, the Gradle default) closes `run-as`; adb on a locked, non-debuggable install cannot read app-private prefs |
 | **Rooted / compromised device** | Full memory and storage access | **Out of scope.** Token and session are extractable; no in-app control survives a rooted device. Stated plainly rather than papered over |
@@ -28,9 +28,9 @@ This page states the threat model honestly, including what is **not** protected.
 ## Controls in place
 
 - Token required on **every** endpoint — there is no unauthenticated state (an empty token previously meant "open"; removed).
-- 128-bit `SecureRandom` token, generated on first run, stored in app-private `SharedPreferences`.
+- 256-bit `SecureRandom` token (32 bytes), generated on first run, stored in app-private `SharedPreferences`.
 - Constant-time token comparison (`MessageDigest.isEqual`, the JDK/Android standard primitive).
-- A 120 ms delay on **auth failures of well-formed requests** (missing/wrong token). Honest scope: this does **not** defend against brute force (the 128-bit token already makes that infeasible), against a stolen token (which never hits the failure path), or against parallel-connection flooding (each connection sleeps on its own thread). Its value is friction against on-device guessing/scanning and removing the cheapest timing signal. Malformed requests that fail parsing return early **without** the delay, so response timing distinguishes request shape — it does not distinguish token correctness.
+- A 120 ms delay on **auth failures of well-formed requests** (missing/wrong token). Honest scope: this does **not** defend against brute force (the 256-bit token already makes that infeasible), against a stolen token (which never hits the failure path), or against parallel-connection flooding (each connection sleeps on its own thread). Its value is friction against on-device guessing/scanning and removing the cheapest timing signal. Malformed requests that fail parsing return early **without** the delay, so response timing distinguishes request shape — it does not distinguish token correctness.
 - Loopback bind (`127.0.0.1`) by default; LAN binding is opt-in.
 - Shell runs as the app UID inside the normal Android sandbox — no root, no `MODE_WORLD_*`, no exported shell service.
 - Header auth (`Authorization: Bearer …`) is preferred; `?token=` query auth exists for convenience and can leak via logs/history — don't use it anywhere logs are kept.
@@ -78,7 +78,7 @@ Both transports require the same per-ApiServer-run secret:
   clients by burning that budget.
 
 **TCP loopback residual risk:** any co-resident app can connect to
-`127.0.0.1:<port>`. The per-run 32-byte secret is the only barrier in this
+`127.0.0.1:<port>`. The per-run 32-byte (256-bit) secret is the only barrier in this
 mode; it is extractable on debuggable (`run-as`) or rooted devices. Use TCP
 loopback only for trusted cross-UID lab clients. The UDS mode's cross-app
 isolation depends on abstract-socket SELinux separation and is not yet
