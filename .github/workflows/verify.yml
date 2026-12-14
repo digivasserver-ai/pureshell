@@ -84,21 +84,27 @@ jobs:
       - name: Note bundled-shell conformance requires aarch64
         run: 'echo "Bundled-shell conformance verified on aarch64 (lab/device); skipped on x86_64 CI (Exec format error)"'
 
+      # Emulator runs in software mode on GH runners (no HW accel); API 36
+      # images time out booting. API 34 boots reliably. Tests target minSdk 26.
       - name: Run SDK contract tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 34
           arch: x86_64
           profile: Nexus 6
+          cores: 4
+          emulator-boot-timeout: 900
           script: ./gradlew :pureshell-sdk:connectedDebugAndroidTest --no-daemon
         timeout-minutes: 30
 
       - name: Run API hardening tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 34
           arch: x86_64
           profile: Nexus 6
+          cores: 4
+          emulator-boot-timeout: 900
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
         timeout-minutes: 30
 
