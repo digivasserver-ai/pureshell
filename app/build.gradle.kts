@@ -43,6 +43,25 @@ android {
     }
 }
 
+// Copy prebuilt shell binaries from pureshell-sdk module to app assets
+tasks.register("copyShellBinaries", Copy::class) {
+    from(project(":pureshell-sdk").layout.projectDirectory.dir("src/main/assets/bin"))
+    into(layout.projectDirectory.dir("src/main/assets/bin"))
+    include("**/sh")
+}
+
+// Ensure shell binaries are copied before assembly
+afterEvaluate {
+    tasks.findByName("assembleDebug")?.dependsOn("copyShellBinaries")
+    tasks.findByName("assembleRelease")?.dependsOn("copyShellBinaries")
+    // Also declare explicit dependency from merge tasks
+    tasks.configureEach {
+        if (name.startsWith("merge") && name.endsWith("Assets")) {
+            dependsOn("copyShellBinaries")
+        }
+    }
+}
+
 dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

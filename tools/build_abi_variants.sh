@@ -25,11 +25,13 @@ build_variant() {
   local target="$1" abi="$2"
   mkdir -p "$ROOT/app/src/main/prebuilt/$abi" "$ROOT/app/src/main/assets/bin/$abi"
   "$CLANG" --target="$target" --sysroot="$SYSROOT" -O2 \
+    -ffile-prefix-map="$ROOT=." -fmacro-prefix-map="$ROOT=." -Wl,--build-id=none \
     -o "$ROOT/app/src/main/assets/bin/$abi/sh" \
     "$ROOT/app/src/main/c/shell.c"
   chmod 755 "$ROOT/app/src/main/assets/bin/$abi/sh"
   "$CLANG" --target="$target" --sysroot="$SYSROOT" \
     -fPIC -shared -O2 -fvisibility=hidden \
+    -ffile-prefix-map="$ROOT=." -fmacro-prefix-map="$ROOT=." -Wl,--build-id=none \
     -I"$ROOT/app/src/main/c" \
     -I"$JAVA_HOME/include" \
     -I"$SYSROOT/usr/include" \

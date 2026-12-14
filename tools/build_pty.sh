@@ -41,7 +41,8 @@ echo "JAVA_HOME=$JAVA_HOME"
   -I"$JAVA_HOME/include/linux" \
   -Wl,--no-undefined \
   -Wl,-z,max-page-size=16384 \
-  -Wl,--gc-sections \
+  -Wl,--gc-sections -Wl,--build-id=none \
+  -ffile-prefix-map="$ROOT=." -fmacro-prefix-map="$ROOT=." \
   -ffunction-sections -fdata-sections \
   -o "$OUT/libptyjni.so" \
   "$ROOT/app/src/main/c/ptyjni.c"

@@ -59,7 +59,8 @@ jobs:
           "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" \
             --target=aarch64-linux-android23 \
             --sysroot="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot" \
-            -O2 -o app/src/main/assets/bin/sh app/src/main/c/shell.c
+            -O2 -ffile-prefix-map="$PWD=." -fmacro-prefix-map="$PWD=." -Wl,--build-id=none \
+            -o app/src/main/assets/bin/sh app/src/main/c/shell.c
           chmod 755 app/src/main/assets/bin/sh
 
       - name: Build APK
