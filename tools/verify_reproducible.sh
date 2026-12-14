@@ -29,13 +29,13 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
     
     # Find documented size for this ABI
     if [ "${abi}" = "arm64-v8a" ]; then
-        doc_size=46776  # Expected committed size (rebuilt 2026-12-14 from 1844-line source)
+        doc_size=53688  # Expected committed size (rebuilt 2026-12-14 from 1844-line source)
     elif [ "${abi}" = "armeabi-v7a" ]; then
-        doc_size=49272
+        doc_size=57172
     elif [ "${abi}" = "x86" ]; then
-        doc_size=46036
+        doc_size=53132
     elif [ "${abi}" = "x86_64" ]; then
-        doc_size=49168
+        doc_size=56792
     else
         continue
     fi
@@ -60,8 +60,8 @@ echo "=== Check 2: Documentation matches committed binaries ==="
 # Check README and docs for shell.c byte count
 for f in README.md docs/index.md docs/getting-started.md docs/architecture.md docs/compliance.md docs/getting-started.md; do
     if [ -f "${ROOT}/${f}" ]; then
-        if grep -q '62,453\|62453' "${ROOT}/${f}"; then
-            echo "  OK: ${f} documents shell.c as 62,453 bytes"
+        if grep -q '77,384\|77384' "${ROOT}/${f}"; then
+            echo "  OK: ${f} documents shell.c as 77,384 bytes"
         else
             echo "  WARN: ${f} may not document shell.c size correctly"
         fi

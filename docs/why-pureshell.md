@@ -55,10 +55,10 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 | **No root / no proot** | Runs in app sandbox. Stock Android. Play Store safe. |
 | **Real PTY/JNI** | Not a REPL. Real fork/exec/waitpid. Real pipes. Real signals. |
 | **Local HTTP API** | Kotlin, Java, Flutter, React Native, WebView — all call the same API. |
-| **Dual shell mode** | Bundled (1853-line Apache shell) OR system `/system/bin/sh` (mksh, POSIX). |
+| **Dual shell mode** | Bundled (2197-line Apache shell) OR system `/system/bin/sh` (mksh, POSIX). |
 | **Evidence-gated CI** | Every measurement claim has a `wc -l -c` / `readelf -h` / `unzip -l` command. Docs drift = build fail. |
 | **Patent grant (Apache §3)** | Perpetual, worldwide, royalty-free patent license for users. Defensive pool. |
-| **Honest conformance** | 18/18 on the published harness; not a POSIX certification (no job control/globbing). No surprises in production. |
+| **Honest conformance** | 18/18 on the published harness and 24/24 differential vs dash; not a POSIX certification (no job control). No surprises in production. |
 
 ---
 
@@ -66,9 +66,9 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 
 | Artifact | Size | Command |
 |----------|------|---------|
-| `shell.c` (source) | 1853 lines / 62,977 bytes | `wc -l -c app/src/main/c/shell.c` |
+| `shell.c` (source) | 2197 lines / 77,384 bytes | `wc -l -c app/src/main/c/shell.c` |
 | `assets/bin/sh` (binary, SDK committed) | 46,776 bytes | `wc -c pureshell-sdk/src/main/assets/bin/sh` |
-| ELF header | ELF64 AArch64 PIE, entry 0x24d8 | `readelf -h pureshell-sdk/src/main/assets/bin/sh` |
+| ELF header | ELF64 AArch64 PIE, entry 0x2810 | `readelf -h pureshell-sdk/src/main/assets/bin/sh` |
 | APK native binaries | 9 artifacts (4 ABI × libptyjni.so + 5 sh) | `unzip -l app-debug.apk \| grep -E '\.so$|bin/sh'` |
 | GPL scan | 0 matches | `unzip -l app-debug.apk \| grep -ci gpl` |
 

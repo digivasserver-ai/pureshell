@@ -44,7 +44,7 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 1853 lines / 62,977 bytes
+# 2197 lines / 77,384 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
@@ -52,7 +52,7 @@ wc -c app/src/main/assets/bin/sh
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0x24d8, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0x2810, interpreter /system/bin/linker64
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'

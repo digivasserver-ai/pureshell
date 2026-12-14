@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 1853 | 62,977 | `wc -l -c` |
+| `shell.c` | 1853 | 77,384 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -48,12 +48,12 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 46776 | `assets/bin/sh` (arm64-v8a, SDK committed) |
+| 53688 | `assets/bin/sh` (arm64-v8a, SDK committed) |
 | 32488 | `assets/bin/armeabi-v7a/sh` |
 | 30456 | `assets/bin/x86/sh` |
 | 33896 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 62,977 bytes / 1853 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 46,776 bytes, entry 0x24d8). Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 77,384 bytes / 2197 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 46,776 bytes, entry 0x2810). Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```
@@ -61,7 +61,7 @@ Class:           ELF64
 Data:            2's complement, little endian
 Type:            DYN (Position-Independent Executable)
 Machine:         AArch64
-Entry point:     0x24d8
+Entry point:     0x2810
 Interpreter:     /system/bin/linker64
 ```
 
@@ -106,7 +106,7 @@ Interpreter:     /system/bin/linker64
 ## Verification Checklist
 
 - [x] Source measurements match declared values
-- [x] Binary matches ELF spec (AArch64 PIE, entry 0x24d8)
+- [x] Binary matches ELF spec (AArch64 PIE, entry 0x2810)
 - [x] APK contains only permitted native libraries
 - [x] Zero GPL matches in source and APK
 - [x] Provenance declaration signed and published
@@ -119,19 +119,19 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 1853 62977
+# 1853 77384
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 46776
+# 53688
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0x24d8, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0x2810, interpreter /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (46776/46776/49272/46036/49168)
+# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (53688/53688/57172/53132/56792)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

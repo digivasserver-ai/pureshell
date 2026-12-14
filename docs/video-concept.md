@@ -47,7 +47,7 @@ Voiceover: "One Gradle line. Real PTY. Real fork/exec. Real pipes. Apache-2.0. N
 ```
 [Rapid verification sequence — each claim = command on screen]
 
-$ wc -l -c shell.c           → "1853 lines, 62,977 bytes"
+$ wc -l -c shell.c           → "2197 lines, 77,384 bytes"
 $ readelf -h shell           → "ELF64, AArch64, entry 0x1fd8"
 $ unzip -l app.apk | grep gpl → "0 matches"
 $ python3 conformance/run.py → "18/18 PASS"
@@ -805,7 +805,7 @@ Apache-2.0 · No Root · No Proot · No GPL
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </div>
         <h3 class="feature-title">Dual Shell Mode</h3>
-        <p class="feature-desc">Bundled (Apache-2.0 shell, 1853 lines) OR system `/system/bin/sh` (mksh, POSIX).</p>
+        <p class="feature-desc">Bundled (Apache-2.0 shell, 2197 lines) OR system `/system/bin/sh` (mksh, POSIX).</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">
@@ -889,7 +889,7 @@ flowchart TD
         </div>
         <h3 class="feature-title">Bundled (Default)</h3>
         <ul style="list-style:none;padding:0;color:var(--fg-muted);line-height:1.8;font-size:0.9375rem;">
-          <li>✅ Apache-2.0 shell.c (1853 lines)</li>
+          <li>✅ Apache-2.0 shell.c (2197 lines)</li>
           <li>✅ No GPL, no copyleft</li>
           <li>✅ Full control, auditable source</li>
           <li>✅ Pipelines, arithmetic, functions</li>
@@ -980,7 +980,7 @@ flowchart TD
       </div>
       <div class="terminal-body">
 <span class="prompt">$</span> <span class="command">wc -l -c app/src/main/c/shell.c</span>
-<span class="output">1853 lines / 62,977 bytes</span>
+<span class="output">2197 lines / 77,384 bytes</span>
 
 <span class="prompt">$</span> <span class="command">wc -c app/src/main/assets/bin/sh</span>
 <span class="output">46,776 bytes</span>

@@ -96,7 +96,7 @@ adb install -r pureshell-v1.2.0-rc4.apk
 | **Dual Shell Mode** | Bundled (Apache-2.0) OR system `/system/bin/sh` (mksh, POSIX) |
 | **Evidence-Gated CI** | Every claim has a `wc -l -c` / `readelf -h` / `unzip -l` command |
 | **Patent Grant (Apache §3)** | Perpetual, worldwide, royalty-free patent license |
-| **Honest Conformance** | 18/18 on published harness (arm64-v8a verified on-device; other ABIs build-verified only); no job control/globbing — use system mode for POSIX |
+| **Honest Conformance** | 18/18 harness + 24/24 differential vs dash (arm64-v8a verified on-device; other ABIs build-verified only); no job control — use system mode for POSIX |
 
 ---
 
@@ -149,7 +149,7 @@ flowchart TD
 
 | Mode | Shell | Use Case |
 |------|-------|----------|
-| **Bundled** | `shell.c` (1853 lines, Apache-2.0) | Full control, no GPL, default |
+| **Bundled** | `shell.c` (2197 lines, Apache-2.0) | Full control, no GPL, default |
 | **System** | `/system/bin/sh` (mksh) | Full POSIX, compatibility |
 
 Both use the **same PTY path** — only the executable changes.
@@ -223,7 +223,7 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 1853 lines / 62,977 bytes
+# 2197 lines / 77,384 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh

@@ -28,6 +28,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <fnmatch.h>
+#include <sys/syscall.h>
 #include <sys/utsname.h>
 
 #define MAX_LINE 4096
@@ -504,12 +505,13 @@ static char *expand_word(const char *s) {
 
 /* ---- tokenizer ---------------------------------------------------------- */
 
-enum TokType { T_WORD, T_SEMI, T_AND, T_OR, T_PIPE, T_GT, T_GTGT, T_LT, T_EGT, T_EGTGT };
+enum TokType { T_WORD, T_SEMI, T_AND, T_OR, T_PIPE, T_GT, T_GTGT, T_LT, T_EGT, T_EGTGT, T_HEREDOC };
 
 /* start/end are byte offsets into the SOURCE the tokenizer was given, and are
  * half-open: [start, end), so length == end - start and the token text is
- * source[start .. end-1]. They are recorded for T_WORD only (operators carry
- * -1) and exist so compound statements can slice raw bodies out of the source.
+ * source[start .. end-1]. They are recorded for every token (operators too —
+ * body slicing ends at separator tokens) so compound statements can slice
+ * raw bodies out of the source.
  * `text` is a SEPARATELY OWNED copy of the token (quotes/$ constructs still
  * present); it is NOT source + start, so freeing it is always correct and
  * never a double free. Offsets are relative to the string passed to
@@ -520,37 +522,126 @@ typedef struct { int type; char *text; int start; int end; } Token;
 
 typedef struct { Token *v; int n; int cap; } TokenVec;
 
-static void tok_push(TokenVec *tv, int type, char *text) {
+static void tok_push(TokenVec *tv, int type, char *text, int start, int end) {
     if (tv->n >= tv->cap) {
         tv->cap = tv->cap ? tv->cap * 2 : 16;
         tv->v = realloc(tv->v, sizeof(Token) * (size_t)tv->cap);
         if (!tv->v) _exit(EXIT_FAILURE);
     }
-    tv->v[tv->n++] = (Token){type, text, -1, -1};
+    tv->v[tv->n++] = (Token){type, text, start, end};
+}
+
+/* Heredoc helpers. A T_HEREDOC token's text is the delimiter with flag
+ * prefix bytes: \x01 = was quoted (no expansion), \x02 = strip leading tabs
+ * (<<-). The body is NOT part of the token span — it lives on following
+ * lines in the source and is extracted by heredoc_body(). */
+static int heredoc_line_is_delim(const char *s, int a, int b,
+                                 const char *delim, int strip_tabs) {
+    if (strip_tabs) while (a < b && s[a] == '\t') a++;
+    while (b > a && (s[b - 1] == '\r' || s[b - 1] == '\n')) b--;
+    size_t dl = strlen(delim);
+    return (size_t)(b - a) == dl && strncmp(s + a, delim, dl) == 0;
+}
+
+/* Skip one heredoc body starting at body_start (just past the newline ending
+ * the command line). Returns index just past the delimiter line. */
+static int heredoc_skip_body(const char *s, int i, const char *delim, int strip_tabs) {
+    int len = (int)strlen(s);
+    while (i < len) {
+        int eol = i;
+        while (eol < len && s[eol] != '\n') eol++;
+        int matched = heredoc_line_is_delim(s, i, eol, delim, strip_tabs);
+        i = (eol < len) ? eol + 1 : eol;
+        if (matched) break;
+    }
+    return i;
+}
+
+/* Extract heredoc body (lines between command line and delimiter, joined
+ * with '\n', leading tabs stripped when requested). Caller frees. */
+static char *heredoc_body(const char *s, int body_start, const char *delim, int strip_tabs) {
+    StrBuf sb = {0};
+    int len = (int)strlen(s);
+    int i = body_start;
+    while (i < len) {
+        int eol = i;
+        while (eol < len && s[eol] != '\n') eol++;
+        if (heredoc_line_is_delim(s, i, eol, delim, strip_tabs)) break;
+        int a = i;
+        if (strip_tabs) while (a < eol && s[a] == '\t') a++;
+        for (int k = a; k < eol; k++) sb_putc(&sb, s[k]);
+        sb_putc(&sb, '\n');
+        i = (eol < len) ? eol + 1 : eol;
+    }
+    return sb_finish(&sb);
 }
 
 static TokenVec tokenize(const char *s) {
     TokenVec tv = {0};
     int i = 0;
+    /* Pending heredocs whose bodies start at the next newline. */
+    char *hd_delims[8];
+    int hd_strip[8];
+    int hd_n = 0;
+    memset(hd_delims, 0, sizeof(hd_delims));
     while (s[i]) {
         char c = s[i];
+        if (c == '\n' && hd_n > 0) {
+            i++;
+            for (int h = 0; h < hd_n; h++) {
+                i = heredoc_skip_body(s, i, hd_delims[h], hd_strip[h]);
+                free(hd_delims[h]);
+                hd_delims[h] = NULL;
+            }
+            hd_n = 0;
+            continue;
+        }
         if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { i++; continue; }
-        if (c == ';') { tok_push(&tv, T_SEMI, NULL); i++; continue; }
+        if (c == ';') { tok_push(&tv, T_SEMI, NULL, i, i + 1); i++; continue; }
         if (c == '|') {
-            if (s[i + 1] == '|') { tok_push(&tv, T_OR, NULL); i += 2; }
-            else { tok_push(&tv, T_PIPE, NULL); i++; }
+            if (s[i + 1] == '|') { tok_push(&tv, T_OR, NULL, i, i + 2); i += 2; }
+            else { tok_push(&tv, T_PIPE, NULL, i, i + 1); i++; }
             continue;
         }
-        if (c == '&' && s[i + 1] == '&') { tok_push(&tv, T_AND, NULL); i += 2; continue; }
+        if (c == '&' && s[i + 1] == '&') { tok_push(&tv, T_AND, NULL, i, i + 2); i += 2; continue; }
         if (c == '>') {
-            if (s[i + 1] == '>') { tok_push(&tv, T_GTGT, NULL); i += 2; }
-            else { tok_push(&tv, T_GT, NULL); i++; }
+            if (s[i + 1] == '>') { tok_push(&tv, T_GTGT, NULL, i, i + 2); i += 2; }
+            else { tok_push(&tv, T_GT, NULL, i, i + 1); i++; }
             continue;
         }
-        if (c == '<') { tok_push(&tv, T_LT, NULL); i++; continue; }
+        if (c == '<' && s[i + 1] == '<') {
+            /* Heredoc operator: <<[-]DELIM or <<[-]'DELIM'. Token text carries
+             * flag prefixes (\x01 quoted, \x02 strip-tabs) before the delimiter. */
+            int start = i;
+            int j = i + 2;
+            int strip = 0, quoted = 0;
+            char q = 0;
+            if (s[j] == '-') { strip = 1; j++; }
+            while (s[j] == ' ' || s[j] == '\t') j++;
+            if (s[j] == '\'' || s[j] == '"') { quoted = 1; q = s[j]; j++; }
+            int dstart = j;
+            while (s[j] && s[j] != ' ' && s[j] != '\t' && s[j] != '\n' &&
+                   s[j] != ';' && s[j] != '|' && s[j] != '&' &&
+                   s[j] != '<' && s[j] != '>' && s[j] != q) j++;
+            int dend = j;
+            if (quoted && s[j] == q) j++;
+            StrBuf sd = {0};
+            if (quoted) sb_putc(&sd, '\x01');
+            if (strip) sb_putc(&sd, '\x02');
+            for (int k = dstart; k < dend; k++) sb_putc(&sd, s[k]);
+            if (hd_n < 8) {
+                hd_delims[hd_n] = xstrdup_range(s + dstart, (size_t)(dend - dstart));
+                hd_strip[hd_n] = strip;
+                hd_n++;
+            }
+            tok_push(&tv, T_HEREDOC, sb_finish(&sd), start, j);
+            i = j;
+            continue;
+        }
+        if (c == '<') { tok_push(&tv, T_LT, NULL, i, i + 1); i++; continue; }
         if (c == '2' && s[i + 1] == '>') {
-            if (s[i + 2] == '>') { tok_push(&tv, T_EGTGT, NULL); i += 3; }
-            else { tok_push(&tv, T_EGT, NULL); i += 2; }
+            if (s[i + 2] == '>') { tok_push(&tv, T_EGTGT, NULL, i, i + 3); i += 3; }
+            else { tok_push(&tv, T_EGT, NULL, i, i + 2); i += 2; }
             continue;
         }
 
@@ -602,10 +693,10 @@ static TokenVec tokenize(const char *s) {
             sb_putc(&word, ch);
             i++;
         }
-        tok_push(&tv, T_WORD, sb_finish(&word));
-        tv.v[tv.n - 1].start = word_start;
-        tv.v[tv.n - 1].end = i;
+        tok_push(&tv, T_WORD, sb_finish(&word), word_start, i);
     }
+    /* Unterminated heredoc(s): body ran to EOF; release pending delimiters. */
+    for (int h = 0; h < hd_n; h++) free(hd_delims[h]);
     return tv;
 }
 
@@ -947,14 +1038,38 @@ static int sh_return(char **args) {
     return g_return_status;
 }
 
+/* trap 'ACTION' SIGNAL — only EXIT/0 is implemented (runs once at shell exit
+ * via run_exit_trap). Other signals fail loudly for now. `trap - EXIT` clears. */
+static int sh_trap(char **args) {
+    if (!args[1]) {
+        fprintf(stderr, "pureshell: trap: usage: trap 'action' EXIT\n");
+        return 2;
+    }
+    if (!args[2]) {
+        unsupported("trap without signal", args[1]);
+        return 2;
+    }
+    for (int i = 2; args[i]; i++) {
+        if (strcmp(args[i], "EXIT") == 0 || strcmp(args[i], "0") == 0) {
+            free(g_trap_exit);
+            g_trap_exit = (strcmp(args[1], "-") == 0)
+                ? NULL : xstrdup_range(args[1], strlen(args[1]));
+        } else {
+            unsupported("trap signal", args[i]);
+            return 2;
+        }
+    }
+    return 0;
+}
+
 static const char *builtin_str[] = {
     "cd", "pwd", "exit", "uname", "ps", "kill", "sysctl", "unset", "set",
-    "break", "continue", "return"
+    "break", "continue", "return", "trap"
 };
 
 static int (*builtin_func[])(char **) = {
     &sh_cd, &sh_pwd, &sh_exit, &sh_uname, &sh_ps, &sh_kill, &sh_sysctl,
-    &sh_unset, &sh_set, &sh_break, &sh_continue, &sh_return
+    &sh_unset, &sh_set, &sh_break, &sh_continue, &sh_return, &sh_trap
 };
 
 static int find_builtin(const char *name) {
@@ -978,6 +1093,8 @@ typedef struct {
     int redir_append[8];
     char *redir_file[8];
     int nredir;
+    char *heredoc_body;      /* raw body text, or NULL */
+    int heredoc_expand;      /* 1 unless delimiter was quoted */
 } SimpleCmd;
 
 typedef struct { SimpleCmd *v; int n; int cap; } Pipeline;
@@ -1045,7 +1162,7 @@ static void seq_push(Seq *seq, Pipeline *pipe, int op_before) {
     memset(pipe, 0, sizeof(*pipe));
 }
 
-static Seq parse_tokens(TokenVec *tv) {
+static Seq parse_tokens(TokenVec *tv, const char *src) {
     Seq seq = {0};
     Pipeline pipe = {0};
     SimpleCmd cur;
@@ -1069,6 +1186,26 @@ static Seq parse_tokens(TokenVec *tv) {
                     tv->v[i].text = NULL;
                     i++;
                 }
+                break;
+            }
+            case T_HEREDOC: {
+                /* First heredoc on a command wins; body is sliced from the
+                 * source lines following the operator's line. The tokenizer
+                 * already skipped the body, so following tokens resume after
+                 * the delimiter line. */
+                if (!cur.heredoc_body) {
+                    const char *p = tok->text ? tok->text : "";
+                    int strip = 0, quoted = 0;
+                    if (*p == '\x01') { quoted = 1; p++; }
+                    if (*p == '\x02') { strip = 1; p++; }
+                    int body_start = tok->end;
+                    int slen = (int)strlen(src);
+                    while (body_start < slen && src[body_start] != '\n') body_start++;
+                    if (body_start < slen) body_start++;
+                    cur.heredoc_body = heredoc_body(src, body_start, p, strip);
+                    cur.heredoc_expand = !quoted;
+                }
+                i++;
                 break;
             }
             case T_PIPE:
@@ -1095,6 +1232,7 @@ static void free_simple(SimpleCmd *cmd) {
     free(cmd->argv);
     free(cmd->assigns);
     for (int i = 0; i < cmd->nredir; i++) free(cmd->redir_file[i]);
+    free(cmd->heredoc_body);
 }
 
 static void free_seq(Seq *seq) {
@@ -1261,11 +1399,50 @@ static void reset_child_signals(void) {
     signal(SIGQUIT, SIG_DFL);
 }
 
+/* syscall() may be hidden by _POSIX_C_SOURCE on glibc/bionic; declare it. */
+extern long syscall(long number, ...);
+
+/* Create a readable fd positioned at the start of cmd's heredoc body
+ * (expanded unless the delimiter was quoted), or -1 if there is no heredoc.
+ * Uses memfd_create when available; falls back to an unlinked temp file
+ * under TMPDIR. Body expansion uses expand_word (v1 approximation: quote
+ * processing inside the body follows word rules, not literal heredoc rules). */
+static int heredoc_feed_fd(SimpleCmd *cmd) {
+    if (!cmd->heredoc_body) return -1;
+    char *body = cmd->heredoc_expand ? expand_word(cmd->heredoc_body)
+                                     : xstrdup_range(cmd->heredoc_body,
+                                                     strlen(cmd->heredoc_body));
+    int fd = -1;
+#ifdef SYS_memfd_create
+    fd = (int)syscall(SYS_memfd_create, "ps-heredoc", 0);
+#endif
+    if (fd < 0) {
+        const char *tmp = getenv("TMPDIR");
+        if (!tmp || !*tmp) tmp = "/tmp";
+        char tmpl[512];
+        snprintf(tmpl, sizeof(tmpl), "%s/ps-heredoc-XXXXXX", tmp);
+        fd = mkstemp(tmpl);
+        if (fd >= 0) unlink(tmpl);
+    }
+    if (fd < 0) { free(body); return -1; }
+    size_t len = strlen(body), off = 0;
+    while (off < len) {
+        ssize_t w = write(fd, body + off, len - off);
+        if (w <= 0) break;
+        off += (size_t)w;
+    }
+    free(body);
+    if (lseek(fd, 0, SEEK_SET) < 0) { close(fd); return -1; }
+    return fd;
+}
+
 static int exec_simple_forked(SimpleCmd *cmd) {
     pid_t pid = fork();
     if (pid == 0) {
         reset_child_signals();
         apply_assignments(cmd);
+        int hfd = heredoc_feed_fd(cmd);
+        if (hfd >= 0) { dup2(hfd, STDIN_FILENO); close(hfd); }
         if (apply_redirs(cmd) != 0) _exit(1);
         int bi = find_builtin(cmd->argc > 0 ? cmd->argv[0] : NULL);
         if (bi >= 0) {
@@ -1346,6 +1523,9 @@ static int call_function(SimpleCmd *cmd) {
 static int exec_simple_single(SimpleCmd *cmd) {
     expand_simple_words(cmd);
     if (cmd->argc == 0) {
+        /* Truly empty command (e.g. trailing ';'): preserve $? — resetting to
+         * 0 here made sliced while-conditions (`[ $i -lt 2 ];`) always true. */
+        if (cmd->nassign == 0 && cmd->nredir == 0) return g_last_status;
         /* assignment-only or redirection-only command */
         int saved[3];
         int have_saved = 0;
@@ -1381,6 +1561,8 @@ static int exec_simple_single(SimpleCmd *cmd) {
         }
         return 1;
     }
+    int hfd = heredoc_feed_fd(cmd);
+    if (hfd >= 0) { dup2(hfd, STDIN_FILENO); close(hfd); }
     int rc = builtin_func[bi](cmd->argv);
     fflush(stdout);
     for (int fd = 0; fd < 3; fd++) {
@@ -1390,7 +1572,9 @@ static int exec_simple_single(SimpleCmd *cmd) {
 }
 
 static int exec_pipeline(Pipeline *p) {
-    if (p->n == 0) return 0;
+    /* Empty pipeline (e.g. trailing ';' in a sliced condition/body) must not
+     * reset the exit status — an empty command leaves $? unchanged in POSIX. */
+    if (p->n == 0) return g_last_status;
     if (p->n == 1) return exec_simple_single(&p->v[0]);
 
     int (*pipes)[2] = malloc(sizeof(int[2]) * (size_t)(p->n - 1));
@@ -1410,6 +1594,8 @@ static int exec_pipeline(Pipeline *p) {
             SimpleCmd *cmd = &p->v[i];
             expand_simple_words(cmd);
             apply_assignments(cmd);
+            int hfd = heredoc_feed_fd(cmd);
+            if (hfd >= 0) { dup2(hfd, STDIN_FILENO); close(hfd); }
             if (apply_redirs(cmd) != 0) _exit(1);
             if (cmd->argc == 0) _exit(0);
             int bi = find_builtin(cmd->argv[0]);
@@ -1455,7 +1641,7 @@ static int execute_line(const char *line) {
         free_tokens(&tv);
         return g_last_status;
     }
-    Seq seq = parse_tokens(&tv);
+    Seq seq = parse_tokens(&tv, line);
     free_tokens(&tv);
 
     for (int i = 0; i < seq.n; i++) {
@@ -1610,6 +1796,81 @@ static int exec_for(const char *text, TokenVec *tv) {
     return rc;
 }
 
+/* case WORD in PATTERN) BODY ;; ... esac — pattern matching via fnmatch,
+ * alternatives split on unquoted |. BODY is sliced raw text re-parsed by
+ * run_statement. `;&` fallthrough is not supported. */
+static int case_matches(const char *pat_raw, const char *value) {
+    const char *p = pat_raw;
+    if (*p == '(') p++;  /* optional leading '(' before pattern */
+    char *copy = xstrdup_range(p, strlen(p));
+    /* trim trailing spaces */
+    size_t cl = strlen(copy);
+    while (cl > 0 && (copy[cl - 1] == ' ' || copy[cl - 1] == '\t')) copy[--cl] = '\0';
+    char *save = copy, *alt;
+    int matched = 0;
+    for (alt = strtok_r(copy, "|", &save); alt && !matched; alt = strtok_r(NULL, "|", &save)) {
+        char *expanded = expand_word(alt);
+        if (fnmatch(expanded, value, 0) == 0) matched = 1;
+        free(expanded);
+    }
+    free(copy);
+    return matched;
+}
+
+static int exec_case(const char *text, TokenVec *tv) {
+    if (tv->n < 3 || !tok_kw(tv, 2, "in")) {
+        fprintf(stderr, "pureshell: case: expected `case WORD in ... esac`\n");
+        return 2;
+    }
+    char *value = expand_word(tv->v[1].text);
+    int rc = 0;
+    int i = 3;
+    while (i < tv->n && !tok_kw(tv, i, "esac")) {
+        /* pattern: tokens up to and including the first ending in ')' */
+        int pstart = tv->v[i].start;
+        int j = i;
+        while (j < tv->n) {
+            Token *t = &tv->v[j];
+            if (t->type == T_WORD && t->text && t->text[0] &&
+                t->text[strlen(t->text) - 1] == ')') break;
+            if (t->type == T_SEMI) break;  /* malformed; bail loudly below */
+            j++;
+        }
+        if (j >= tv->n || tv->v[j].type != T_WORD) {
+            fprintf(stderr, "pureshell: case: missing ) after pattern\n");
+            free(value);
+            return 2;
+        }
+        int pend = tv->v[j].end - 1;  /* exclude ')' */
+        char *pat = slice_text(text, pstart, pend);
+        /* body: tokens after ')' until ';;' or esac */
+        int k = j + 1, body_end = -1, next = -1;
+        while (k < tv->n) {
+            if (tok_kw(tv, k, "esac")) { body_end = k; next = k; break; }
+            if (tv->v[k].type == T_SEMI && k + 1 < tv->n &&
+                tv->v[k + 1].type == T_SEMI) { body_end = k; next = k + 2; break; }
+            k++;
+        }
+        if (body_end < 0) {
+            fprintf(stderr, "pureshell: case: missing ;; or esac\n");
+            free(pat); free(value);
+            return 2;
+        }
+        if (case_matches(pat, value)) {
+            char *body = between(tv, text, j, body_end);
+            rc = run_statement(body);
+            free(body);
+            free(pat);
+            free(value);
+            return rc;
+        }
+        free(pat);
+        i = next;
+    }
+    free(value);
+    return rc;
+}
+
 /* if COND; then A; [elif ...] [else B;] fi */
 static int exec_if(const char *text, TokenVec *tv) {
     int t = find_kw0(tv, 1, "then");
@@ -1650,7 +1911,7 @@ static int exec_if(const char *text, TokenVec *tv) {
 }
 
 /* name() { BODY }  or  function name { BODY }; returns 1 if it was a definition */
-static int try_define_func(const char *text, TokenVec *tv) {
+static int try_define_func(const char *text, TokenVec *tv, int *end_tok) {
     int ni = tok_kw(tv, 0, "function") ? 1 : 0;
     if (ni >= tv->n) return 0;
     Token *nm = &tv->v[ni];
@@ -1677,6 +1938,7 @@ static int try_define_func(const char *text, TokenVec *tv) {
     char *body = between(tv, text, b, e);
     define_func(name, body);
     free(body);
+    if (end_tok) *end_tok = e;
     return 1;
 }
 
@@ -1686,11 +1948,42 @@ static int run_statement(const char *text) {
     TokenVec tv = tokenize(text);
     int rc;
     if (tv.n == 0) { free_tokens(&tv); return g_last_status; }
+    /* Compound after ';' (e.g. `i=0; while ...`): execute the prefix as an
+     * ordinary line, then recurse on the suffix starting at the compound.
+     * Only depth-0 compound starts preceded by ';' split; nested bodies and
+     * the statement-start dispatch below are unaffected. */
+    {
+        int depth = 0;
+        for (int i = 1; i < tv.n; i++) {
+            int is_compound = tok_kw(&tv, i, "if") || tok_kw(&tv, i, "while") ||
+                tok_kw(&tv, i, "until") || tok_kw(&tv, i, "for") ||
+                tok_kw(&tv, i, "case") || tok_kw(&tv, i, "{") ||
+                tok_kw(&tv, i, "function");
+            if (!is_compound && tv.v[i].type == T_WORD && tv.v[i].text) {
+                size_t nl = strlen(tv.v[i].text);
+                if (nl > 2 && strcmp(tv.v[i].text + nl - 2, "()") == 0 &&
+                    tok_kw(&tv, i + 1, "{")) is_compound = 1;
+            }
+            if (depth == 0 && tv.v[i - 1].type == T_SEMI && is_compound) {
+                int split = tv.v[i].start;
+                char *prefix = slice_text(text, 0, (size_t)split);
+                char *suffix = slice_text(text, split, (int)strlen(text));
+                free_tokens(&tv);
+                int prc = execute_line(prefix);
+                free(prefix);
+                if (g_returning) { free(suffix); g_last_status = prc; return prc; }
+                int src = run_statement(suffix);
+                free(suffix);
+                return src;
+            }
+            depth += tok_depth_delta(&tv, i);
+        }
+    }
     if (tok_kw(&tv, 0, "if")) rc = exec_if(text, &tv);
     else if (tok_kw(&tv, 0, "while")) rc = exec_while(text, &tv, 0);
     else if (tok_kw(&tv, 0, "until")) rc = exec_while(text, &tv, 1);
     else if (tok_kw(&tv, 0, "for")) rc = exec_for(text, &tv);
-    else if (tok_kw(&tv, 0, "case")) { unsupported("compound", "case"); rc = 2; }
+    else if (tok_kw(&tv, 0, "case")) rc = exec_case(text, &tv);
     else if (tok_kw(&tv, 0, "{")) {
         int e = find_kw0(&tv, 1, "}");
         if (e < 0) { fprintf(stderr, "pureshell: { : missing }\n"); rc = 2; }
@@ -1703,9 +1996,27 @@ static int run_statement(const char *text) {
                tok_kw(&tv, 0, "fi") || tok_kw(&tv, 0, "done") || tok_kw(&tv, 0, "else")) {
         fprintf(stderr, "pureshell: syntax error near %s\n", tv.v[0].text);
         rc = 2;
-    } else if (try_define_func(text, &tv)) {
-        rc = 0;
     } else {
+        int end_tok = -1;
+        if (try_define_func(text, &tv, &end_tok)) {
+            /* Definition consumed up to its closing brace; anything after a
+             * following ';' (e.g. a call on the same line) runs as its own
+             * statement, recursing so compounds/calls dispatch normally. */
+            char *suffix = NULL;
+            if (end_tok + 1 < tv.n && tv.v[end_tok + 1].type == T_SEMI &&
+                end_tok + 2 < tv.n) {
+                suffix = slice_text(text, tv.v[end_tok + 2].start, (int)strlen(text));
+            }
+            free_tokens(&tv);
+            if (suffix) {
+                int src = run_statement(suffix);
+                free(suffix);
+                g_last_status = src;
+                return src;
+            }
+            g_last_status = 0;
+            return 0;
+        }
         rc = execute_line(text);
     }
     free_tokens(&tv);
@@ -1792,6 +2103,33 @@ static char *read_line(void) {
 /* Collect continuation lines until compound keywords balance. A newline is a
  * statement separator, so joined lines use ';'. Interactive continuation has
  * no PS2 prompt in v1 (the body is executed once complete). */
+/* Is the terminating delimiter line for this heredoc token present in text? */
+static int heredoc_terminated(const char *text, Token *tok) {
+    const char *p = tok->text ? tok->text : "";
+    int strip = 0;
+    if (*p == '\x01') p++;
+    if (*p == '\x02') { strip = 1; p++; }
+    int len = (int)strlen(text);
+    int i = tok->end;
+    while (i < len && text[i] != '\n') i++;
+    if (i >= len) return 0;  /* no body line yet */
+    i++;
+    while (i < len) {
+        int eol = i;
+        while (eol < len && text[eol] != '\n') eol++;
+        if (heredoc_line_is_delim(text, i, eol, p, strip)) return 1;
+        i = (eol < len) ? eol + 1 : eol;
+    }
+    return 0;
+}
+
+static int heredoc_pending(const char *text, TokenVec *tv) {
+    for (int i = 0; i < tv->n; i++) {
+        if (tv->v[i].type == T_HEREDOC && !heredoc_terminated(text, &tv->v[i])) return 1;
+    }
+    return 0;
+}
+
 static char *collect_statement(char *first) {
     StrBuf sb = {0};
     sb_puts(&sb, first);
@@ -1800,12 +2138,15 @@ static char *collect_statement(char *first) {
         char *buf = sb_finish(&sb);
         TokenVec tv = tokenize(buf);
         int bal = compound_balance(&tv);
+        int pend = heredoc_pending(buf, &tv);
         free_tokens(&tv);
-        if (bal <= 0) return buf;
+        if (!pend && bal <= 0) return buf;
         sb.buf = buf; sb.len = strlen(buf); sb.cap = sb.len + 1;
         char *more = read_line();
         if (!more) return sb_finish(&sb);
-        sb_puts(&sb, ";");
+        /* Heredoc body lines join verbatim with '\n'; compound continuation
+         * lines join with ';' (newline is only a separator there). */
+        sb_puts(&sb, pend ? "\n" : ";");
         sb_puts(&sb, more);
         free(more);
     }
@@ -1837,7 +2178,9 @@ int main(int argc, char **argv) {
      * neither: interactive/served-from-stdin loop (PTY mode). */
     if (argc >= 3 && strcmp(argv[1], "-c") == 0) {
         signal(SIGINT, SIG_IGN);
-        return run_statement(argv[2]);
+        int rc = run_statement(argv[2]);
+        run_exit_trap();
+        return rc;
     }
     if (argc >= 2) {
         FILE *f = fopen(argv[1], "r");
@@ -1849,5 +2192,6 @@ int main(int argc, char **argv) {
         fclose(f);
     }
     shell_loop();
+    run_exit_trap();
     return g_last_status;
 }

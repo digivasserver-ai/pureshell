@@ -10,9 +10,9 @@ signal-36 mitigation: retry a case up to 3x if the process died with 164 or
 produced no output at all.
 
 Baseline: dash 0.5.13.6 (aarch64, openSUSE Tumbleweed proot host; /bin/sh).
-Remaining gaps after the for-list fix (19/24): compound statement after ';'
-(while after assignment), function definition + call on one line, heredoc,
-case (explicitly unsupported), trap EXIT (not implemented).
+Result: 24/24 MATCH. Remaining POSIX gaps beyond this battery: job
+control, trap signals other than EXIT, no read builtin, heredoc body
+expansion follows word rules (quote processing approximated).
 """
 import subprocess, sys, os
 

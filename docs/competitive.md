@@ -33,7 +33,7 @@ title: Competitive Positioning — PureShell
 | **No root** | ✅ | ✅ | ✅ | ✅ (if careful) |
 | **No proot** | ✅ | ❌ (proot for Linux) | ✅ | ✅ |
 | **PTY/JNI** | ✅ Real PTY | ✅ Via Termux | ✅ | Manual |
-| **Bundled shell** | ✅ 1853-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
+| **Bundled shell** | ✅ 2197-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
 | **System shell** | ✅ `/system/bin/sh` | ✅ | ✅ | Manual |
 | **Verifiable artifacts** | ✅ Every claim | ❌ | ❌ | ❌ |
 | **Evidence-gated commits** | ✅ CI gate | ❌ | ❌ | ❌ |
@@ -78,7 +78,7 @@ Competitors have **no patent strategy** or **aggressive patent portfolios** (Ter
 
 ### 5. Conformance Transparency = Honest Expectations
 
-We publish the bundled shell's score on our 18-case harness: **18/18**. That is not a POSIX certification claim (no job control/globbing) and switchable system-shell mode remains the full-POSIX path.
+We publish the bundled shell's score on our 18-case harness: **18/18**. That is not a POSIX certification claim (no job control) and switchable system-shell mode remains the full-POSIX path. A 24-case differential battery vs dash also passes 24/24 (arm64-v8a).
 
 No competitor publishes their conformance gaps.
 
@@ -99,7 +99,7 @@ No competitor publishes their conformance gaps.
 
 - **Zero-config**: One Gradle line, `PureShell.init(context)`
 - **Language-agnostic**: Kotlin, Java, Flutter, React Native, WebView all call HTTP
-- **Auditable**: 1853 lines shell, ~400 lines JNI, zero androidx
+- **Auditable**: 2197 lines shell, ~400 lines JNI, zero androidx
 - **Defensible**: Apache-2.0 + patent grant = legal safe
 
 ## Objection Handling
@@ -131,7 +131,7 @@ No competitor publishes their conformance gaps.
 
 1. **Publish AAR to Maven Central** — removes "build from source" friction
 2. **Sample apps** — 3 apps demonstrating MDM, Automation, AI Agent use cases
-3. **Conformance roadmap** — publish the remaining differential gaps (case, heredoc, trap) as GitHub issues with "help wanted"; the 18-case harness passes 18/18. Differential battery (24 cases vs dash): `conformance/differential.py`
+3. **Conformance roadmap** — the 18-case harness passes 18/18 and the 24-case differential battery vs dash passes 24/24 (arm64-v8a); remaining POSIX gaps beyond the battery are job control, trap signals other than EXIT, and a read builtin. Differential battery: `conformance/differential.py`
 4. **Enterprise eval kit** — pre-built APK + API docs + legal FAQ for procurement
 5. **Partner outreach** — target MDM vendors, automation platforms, AI agent frameworks
 
