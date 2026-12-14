@@ -98,28 +98,6 @@ val response = client.get("http://localhost:8795/health",
 - [Patent](patent.md) — Patent applications in preparation (not filed), Apache-2.0 grant
 - [Security](security.md) — Threat model, controls, residual risks
 
-## 🎨 Visual Assets (HTML Source)
-
-The animated demo and hero banners are available as direct HTML sources for embedding:
-
-| Asset | HTML Source | Direct Link |
-|-------|-------------|-------------|
-| **Animated Demo (GIF)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/animated-active-smooth.gif" alt="PureShell ACTIVE demo" width="720">` | [animated-active-smooth.gif](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/animated-active-smooth.gif) |
-| **Hero Banner (Light)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg" alt="PureShell Hero" width="100%">` | [hero-light.svg](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg) |
-| **Hero Banner (Dark)** | `<img src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg" alt="PureShell Hero" width="100%">` | [hero-dark.svg](https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg) |
-
-**Embedding example:**
-```html
-<!-- Light/Dark adaptive hero -->
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg">
-  <img alt="PureShell — Shell as a Capability for Android" src="https://raw.githubusercontent.com/digivasserver-ai/pureshell/main/assets/hero-light.svg" width="100%">
-</picture>
-```
-
----
-
 ## License
 
 Apache License 2.0 — see [LICENSE](../LICENSE)
