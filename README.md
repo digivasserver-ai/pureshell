@@ -296,6 +296,8 @@ the [NOTICE](NOTICE) file (Apache-2.0 §4(d)) in any redistribution.
 
 **Patent Rights:** Patent applications for PureShell are in preparation by Digivas Connect (not yet filed; no application number exists). The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
 
+**How it was built:** with AI assistance and human-directed verification — every measurement claim above is gated by `tools/verify_measurements.sh`, and where a claim and the artifact disagreed, the claim was corrected (see `provenance/PROVENANCE-SHELL.md` for the signed author declaration).
+
 ---
 
 ## Links
