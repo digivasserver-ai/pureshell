@@ -82,7 +82,7 @@ jobs:
       # is verified on aarch64 hosts (local lab + device). Host /bin/sh above
       # validates the harness itself on CI.
       - name: Note bundled-shell conformance requires aarch64
-        run: echo "Bundled-shell conformance: verified on aarch64 (lab/device); skipped on x86_64 CI (Exec format error)"
+        run: 'echo "Bundled-shell conformance verified on aarch64 (lab/device); skipped on x86_64 CI (Exec format error)"'
 
       - name: Run SDK contract tests
         uses: reactivecircus/android-emulator-runner@v2
