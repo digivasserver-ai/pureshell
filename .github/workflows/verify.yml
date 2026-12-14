@@ -43,15 +43,6 @@ jobs:
           test -d "$ANDROID_HOME/ndk/29.0.14206865"
           echo "SDK OK: $ANDROID_HOME"
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
-
       - name: Make scripts executable
         run: |
           chmod +x tools/*.sh
@@ -69,7 +60,10 @@ jobs:
           chmod 755 app/src/main/assets/bin/sh
 
       - name: Build APK
-        run: bash tools/build_apk.sh
+        run: |
+          df -h .
+          du -sh "$ANDROID_HOME" ~/.gradle 2>/dev/null || true
+          bash tools/build_apk.sh
         timeout-minutes: 20
 
       - name: Verify measurements
