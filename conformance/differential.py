@@ -8,6 +8,11 @@ bundled shell errors or differs are listed with both outputs.
 
 signal-36 mitigation: retry a case up to 3x if the process died with 164 or
 produced no output at all.
+
+Baseline: dash 0.5.13.6 (aarch64, openSUSE Tumbleweed proot host; /bin/sh).
+Remaining gaps after the for-list fix (19/24): compound statement after ';'
+(while after assignment), function definition + call on one line, heredoc,
+case (explicitly unsupported), trap EXIT (not implemented).
 """
 import subprocess, sys, os
 

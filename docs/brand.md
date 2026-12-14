@@ -171,7 +171,7 @@ PureShell.init(context)
 1. **Apache-2.0** → No GPL contamination, enterprises can embed
 2. **No root / no proot** → Works on stock Android, passes Play Store review
 3. **Local HTTP API** → Language-agnostic (Kotlin, Java, Flutter, React Native, WebView)
-4. **Tiny** (~1844 lines shell, ~12KB JNI) → Minimal attack surface, auditable
+4. **Tiny** (~1853 lines shell, ~12KB JNI) → Minimal attack surface, auditable
 5. **PTY-based** → Real shell semantics, not toy REPL
 6. **Android-native** → Uses `/system/bin/linker64`, Bionic libc, SELinux-compatible
 7. **Patent Protected** → Patent pending (Digivas Connect), Apache-2.0 patent grant

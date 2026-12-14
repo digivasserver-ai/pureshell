@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 1844 | 62,453 | `wc -l -c` |
+| `shell.c` | 1853 | 62,977 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` (arm64-v8a) | 46,696 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` (arm64-v8a) | 46,776 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `lib/arm64-v8a/libptyjni.so` | 12,208 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
@@ -48,12 +48,12 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 46696 | `assets/bin/sh` (arm64-v8a, SDK committed) |
+| 46776 | `assets/bin/sh` (arm64-v8a, SDK committed) |
 | 32488 | `assets/bin/armeabi-v7a/sh` |
 | 30456 | `assets/bin/x86/sh` |
 | 33896 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 62,453 bytes / 1844 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 46,696 bytes, entry 0x24d8). Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 62,977 bytes / 1853 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 46,776 bytes, entry 0x24d8). Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```
@@ -119,11 +119,11 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 1844 62453
+# 1853 62977
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 46696
+# 46776
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
@@ -131,7 +131,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (46696/46696/49224/45988/49152)
+# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (46776/46776/49272/46036/49168)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

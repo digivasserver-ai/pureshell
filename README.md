@@ -76,7 +76,7 @@ println("Output: ${result.stdout}")
 
 Download the latest signed APK:
 
-- **Release (signed)**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (789 KB)
+- **Release (signed)**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (830 KB)
 - **Debug**: [Releases page](https://github.com/digivasserver-ai/pureshell/releases)
 
 ```bash
@@ -149,7 +149,7 @@ flowchart TD
 
 | Mode | Shell | Use Case |
 |------|-------|----------|
-| **Bundled** | `shell.c` (1844 lines, Apache-2.0) | Full control, no GPL, default |
+| **Bundled** | `shell.c` (1853 lines, Apache-2.0) | Full control, no GPL, default |
 | **System** | `/system/bin/sh` (mksh) | Full POSIX, compatibility |
 
 Both use the **same PTY path** — only the executable changes.
@@ -223,11 +223,11 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 1844 lines / 62,453 bytes
+# 1853 lines / 62,977 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 46,696 bytes
+# 46,776 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh
@@ -291,7 +291,8 @@ python3 conformance/run.py /path/to/shell
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE)
+Apache License 2.0 — see [LICENSE](LICENSE). Redistributors must include
+the [NOTICE](NOTICE) file (Apache-2.0 §4(d)) in any redistribution.
 
 **Patent Rights:** Patent applications for PureShell are in preparation by Digivas Connect (not yet filed; no application number exists). The Apache-2.0 license includes an explicit patent grant (Section 3), providing users a perpetual, worldwide, royalty-free patent license.
 

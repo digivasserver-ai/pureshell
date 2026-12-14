@@ -29,13 +29,13 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
     
     # Find documented size for this ABI
     if [ "${abi}" = "arm64-v8a" ]; then
-        doc_size=46696  # Expected committed size (rebuilt 2026-12-14 from 1844-line source)
+        doc_size=46776  # Expected committed size (rebuilt 2026-12-14 from 1844-line source)
     elif [ "${abi}" = "armeabi-v7a" ]; then
-        doc_size=49224
+        doc_size=49272
     elif [ "${abi}" = "x86" ]; then
-        doc_size=45988
+        doc_size=46036
     elif [ "${abi}" = "x86_64" ]; then
-        doc_size=49152
+        doc_size=49168
     else
         continue
     fi

@@ -1568,7 +1568,7 @@ static int exec_while(const char *text, TokenVec *tv, int until) {
     return rc;
 }
 
-/* for NAME in W1 W2 ...; do BODY; done  (word list is expanded per item) */
+/* for NAME in W1 W2 ...; do BODY; done  (word list expanded once, then fields iterated) */
 static int exec_for(const char *text, TokenVec *tv) {
     int d = find_kw0(tv, 1, "do");
     int z = find_kw0(tv, 1, "done");
@@ -1580,6 +1580,15 @@ static int exec_for(const char *text, TokenVec *tv) {
     int in_i = tok_kw(tv, 2, "in") ? 2 : -1;
     if (in_i < 0) { free(name); fprintf(stderr, "pureshell: for: missing in\n"); return 2; }
     char *words = between(tv, text, in_i, d);   /* raw word list text */
+    /* Trim the separator before `do`: the raw slice ends with "; " (or a
+     * newline already converted to ';'), which would otherwise attach to the
+     * last word ("b;" instead of "b"). Only trailing chars are trimmed, so a
+     * quoted trailing ';' inside the last word (slice ends with '"') is safe. */
+    size_t wlen = strlen(words);
+    while (wlen > 0 && (words[wlen - 1] == ' ' || words[wlen - 1] == '\t' ||
+                        words[wlen - 1] == ';')) {
+        words[--wlen] = '\0';
+    }
     char *body = between(tv, text, d, z);
     /* Expand the list once, then iterate the fields. */
     char *expanded = expand_word(words);
