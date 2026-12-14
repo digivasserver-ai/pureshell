@@ -79,8 +79,9 @@ jobs:
 
       - name: Run conformance tests (bundled shell)
         run: |
-          # Extract shell binary from APK
+          # Extract shell binary from APK (assets lose +x in APK; restore it)
           unzip -q app/build/outputs/apk/debug/app-debug.apk assets/bin/sh -d /tmp/
+          chmod +x /tmp/assets/bin/sh
           python3 conformance/run.py /tmp/assets/bin/sh
 
       - name: Run SDK contract tests
