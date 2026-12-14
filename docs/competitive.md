@@ -131,7 +131,7 @@ No competitor publishes their conformance gaps.
 
 1. **Publish AAR to Maven Central** — removes "build from source" friction
 2. **Sample apps** — 3 apps demonstrating MDM, Automation, AI Agent use cases
-3. **Conformance roadmap** — publish the remaining differential gaps (case, heredoc, trap) as GitHub issues with "help wanted"; the 18-case harness passes 18/18
+3. **Conformance roadmap** — publish the remaining differential gaps (case, heredoc, trap) as GitHub issues with "help wanted"; the 18-case harness passes 18/18. Differential battery (24 cases vs dash): `conformance/differential.py`
 4. **Enterprise eval kit** — pre-built APK + API docs + legal FAQ for procurement
 5. **Partner outreach** — target MDM vendors, automation platforms, AI agent frameworks
 

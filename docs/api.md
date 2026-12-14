@@ -170,8 +170,8 @@ Token is case-sensitive. Case-insensitive scheme matching per RFC 7235.
 
 - Per-run secret: generated on every server start (32 bytes = 64 hex chars, `NONCE_BYTES = 32`)
 - Stored in `SharedPreferences` (`deepsync_prefs.xml`) so Settings/local tooling can retrieve the current run's secret
-- Viewable in Settings → API Token
-- Restarting the server rotates the secret; the previous run's secret is invalid
+- Viewable in Settings → API Token (displays the **current run's** secret, persisted at start)
+- Restarting the server rotates the secret; the previous run's secret is invalid (401) — a value copied from Settings in an earlier run will no longer authenticate
 
 ## Error Responses
 
@@ -254,7 +254,7 @@ print(r.json())
 
 ### Shell
 ```bash
-TOKEN="5d241205bbbbf64c6c3ecd92ab8d6f4d"
+TOKEN="<64 hex chars: current run secret from Settings → API Token>"
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 ```
 

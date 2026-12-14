@@ -309,6 +309,14 @@ if grep -q '16 bytes\|auto-generated on first run\|generated on first run' "$ROO
   echo "FAIL stale token-size/lifetime claim (16 bytes / first-run) in api/security docs"; fail=1
 fi
 grep -qi 'per-run' "$ROOT/docs/api.md" || { echo "FAIL docs/api.md must state per-run secret"; fail=1; }
+# No literal sample token may be published in the API reference.
+if grep -qE '\b[0-9a-f]{32,}\b' "$ROOT/docs/api.md"; then
+  echo "FAIL literal hex token published in docs/api.md"; fail=1
+else
+  echo "OK   no literal token in docs/api.md"
+fi
+# Differential suite must exist (conformance/differential.py referenced by competitive.md).
+[ -f "$ROOT/conformance/differential.py" ] || { echo "FAIL conformance/differential.py missing"; fail=1; }
 # Gradle wrapper must exist and pin the version (fresh clones have no system gradle).
 if [ -x "$ROOT/gradlew" ] && grep -q 'gradle-9.8.0' "$ROOT/gradle/wrapper/gradle-wrapper.properties"; then
   echo "OK   Gradle wrapper present (9.8.0)"
