@@ -21,12 +21,12 @@ All endpoints require Bearer token authentication.
 Authorization: Bearer <token>
 ```
 
-Or query parameter:
-```
-GET /health?token=<token>
-```
+Header authentication only — query-string tokens are **not** accepted (the
+server strips the query string and reads the `Authorization` header).
 
-Token is auto-generated on first run, stored in SharedPreferences, viewable in Settings.
+The secret is generated fresh on every server start (per-run, 32 bytes),
+persisted to SharedPreferences so Settings/local tooling can retrieve the
+current value, and invalidated when the server stops.
 
 ## Endpoints
 
@@ -80,7 +80,12 @@ List available sync tools.
 
 ### POST /tool/<name>
 
-Run a sync tool by name.
+Run a named sync tool. **Lab-only:** these tools map to host scripts under
+`/root/` (e.g. `/root/memory_sync.sh`) from the development lab's filesystem
+layout. On a stock Android device those scripts do not exist and the call
+fails — there is no generic `/tool/shell` endpoint; arbitrary shell execution
+is available only to embedders through the SDK (`PureShell.run()`), not over
+HTTP. See `docs/security.md` for the threat model.
 
 **Request:**
 ```http
@@ -152,24 +157,21 @@ Start Shizuku privileged server.
 
 ## Authentication
 
-### Header (Preferred)
+### Header (only auth mechanism)
 ```
-Authorization: Bearer 5d241205bbbbf64c6c3ecd92ab8d6f4d
+Authorization: Bearer <64 hex chars>
 ```
 
-### Query Parameter
-```
-GET /health?token=5d241205bbbbf64c6c3ecd92ab8d6f4d
-```
+Query-string tokens (`?token=...`) are **not** accepted.
 
 Token is case-sensitive. Case-insensitive scheme matching per RFC 7235.
 
 ### Token Management
 
-- Auto-generated on first run (16 bytes = 32 hex chars)
-- Stored in `SharedPreferences` (`deepsync_prefs.xml`)
+- Per-run secret: generated on every server start (32 bytes = 64 hex chars, `NONCE_BYTES = 32`)
+- Stored in `SharedPreferences` (`deepsync_prefs.xml`) so Settings/local tooling can retrieve the current run's secret
 - Viewable in Settings → API Token
-- Regenerate by deleting `api_token` from prefs
+- Restarting the server rotates the secret; the previous run's secret is invalid
 
 ## Error Responses
 

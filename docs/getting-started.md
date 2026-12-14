@@ -48,11 +48,11 @@ wc -l -c app/src/main/c/shell.c
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 32,136 bytes
+# 46,696 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0x1d20, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0x24d8, interpreter /system/bin/linker64
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'

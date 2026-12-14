@@ -23,12 +23,13 @@ echo ""
 # 1. Check committed binaries match documented sizes
 echo "=== Check 1: Committed binaries match documented sizes ==="
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-    bin="${ROOT}/app/src/main/assets/bin/${abi}/sh"
+    # Canonical committed binaries live in the SDK module (app copies from there).
+    bin="${ROOT}/pureshell-sdk/src/main/assets/bin/${abi}/sh"
     doc_file=""
     
     # Find documented size for this ABI
     if [ "${abi}" = "arm64-v8a" ]; then
-        doc_size=38072  # Expected committed size (clang 22.0.1 + PGO/LTO)
+        doc_size=46696  # Expected committed size (rebuilt 2026-12-14 from 1844-line source)
     elif [ "${abi}" = "armeabi-v7a" ]; then
         doc_size=49224
     elif [ "${abi}" = "x86" ]; then
@@ -39,8 +40,8 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
         continue
     fi
     
-    if [ -f "${ROOT}/app/src/main/assets/bin/${abi}/sh" ]; then
-        actual_size=$(wc -c < "${ROOT}/app/src/main/assets/bin/${abi}/sh")
+    if [ -f "${bin}" ]; then
+        actual_size=$(wc -c < "${bin}")
         if [ "${actual_size}" -eq "${doc_size}" ]; then
             echo "  OK: ${abi} binary size matches docs (${actual_size} bytes)"
         else
@@ -59,9 +60,7 @@ echo "=== Check 2: Documentation matches committed binaries ==="
 # Check README and docs for shell.c byte count
 for f in README.md docs/index.md docs/getting-started.md docs/architecture.md docs/compliance.md docs/getting-started.md; do
     if [ -f "${ROOT}/${f}" ]; then
-        if grep -q '38,178\|38178' "${ROOT}/${f}"; then
-            echo "  OK: ${f} documents shell.c as 38,178 bytes"
-        elif grep -q '62,453\|62,453' "${ROOT}/${f}"; then
+        if grep -q '62,453\|62453' "${ROOT}/${f}"; then
             echo "  OK: ${f} documents shell.c as 62,453 bytes"
         else
             echo "  WARN: ${f} may not document shell.c size correctly"
@@ -72,7 +71,7 @@ done
 # 3. Check for untracked generated files that shouldn't be committed
 echo ""
 echo "=== Check 3: No untracked generated artifacts ==="
-UNTRACKED_GENERATED=$(git -C /root/pureshell status --porcelain | grep -E '^(??|A )' | grep -E '\.(apk|so|sh)$' | grep -v 'debug.keystore' || true)
+UNTRACKED_GENERATED=$(git -C "${ROOT}" status --porcelain | grep -E '^\?\?' | grep -E '\.(apk|so)$|(^|/)sh$' | grep -v 'debug.keystore' || true)
 if [ -n "${UNTRACKED_GENERATED}" ]; then
     echo "  WARN: Untracked generated files found:"
     echo "${UNTRACKED_GENERATED}" | while read line; do echo "  ${line}"; done

@@ -983,7 +983,7 @@ flowchart TD
 <span class="output">1844 lines / 62,453 bytes</span>
 
 <span class="prompt">$</span> <span class="command">wc -c app/src/main/assets/bin/sh</span>
-<span class="output">38,072 bytes</span>
+<span class="output">46,696 bytes</span>
 
 <span class="prompt">$</span> <span class="command">readelf -h app/src/main/assets/bin/sh</span>
 <span class="output">ELF64, AArch64, DYN, entry 0x1fd8, interpreter /system/bin/linker64</span>

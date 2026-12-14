@@ -11,7 +11,7 @@ This page states the threat model honestly, including what is **not** protected.
 
 | Asset | Impact of compromise |
 |-------|----------------------|
-| Bearer token for the local API (`127.0.0.1:8795`) | Full ability to run the DeepSync sync tools (`POST /tool/<name>` executes `/root/<name>.sh` via `SyncService`) and read/set the ADB endpoint |
+| Bearer token for the local API (`127.0.0.1:8795`) | Full ability to run the DeepSync sync tools and read/set the ADB endpoint. Note: `/tool/<name>` maps to **lab host scripts under `/root/`** (`SyncService` → `/root/<name>.sh`) — lab-only wiring that does not exist on a stock device (calls fail there). There is no generic shell-over-HTTP endpoint |
 | Token at rest in `SharedPreferences` (`deepsync_prefs.xml`, app-private) | Same as above |
 | Shell session itself | Arbitrary command execution **as the app UID**, inside the app sandbox |
 
@@ -28,12 +28,12 @@ This page states the threat model honestly, including what is **not** protected.
 ## Controls in place
 
 - Token required on **every** endpoint — there is no unauthenticated state (an empty token previously meant "open"; removed).
-- 256-bit `SecureRandom` token (32 bytes), generated on first run, stored in app-private `SharedPreferences`.
+- 256-bit `SecureRandom` secret (32 bytes), generated fresh on every server start (per-run; previous run's secret invalidated on stop), persisted to app-private `SharedPreferences` so Settings/local tooling can retrieve the current run's value.
 - Constant-time token comparison (`MessageDigest.isEqual`, the JDK/Android standard primitive).
 - A 120 ms delay on **auth failures of well-formed requests** (missing/wrong token). Honest scope: this does **not** defend against brute force (the 256-bit token already makes that infeasible), against a stolen token (which never hits the failure path), or against parallel-connection flooding (each connection sleeps on its own thread). Its value is friction against on-device guessing/scanning and removing the cheapest timing signal. Malformed requests that fail parsing return early **without** the delay, so response timing distinguishes request shape — it does not distinguish token correctness.
 - Loopback bind (`127.0.0.1`) by default; LAN binding is opt-in.
 - Shell runs as the app UID inside the normal Android sandbox — no root, no `MODE_WORLD_*`, no exported shell service.
-- Header auth (`Authorization: Bearer …`) is preferred; `?token=` query auth exists for convenience and can leak via logs/history — don't use it anywhere logs are kept.
+- Header auth only (`Authorization: Bearer …`). Query-string auth (`?token=`) is **removed**: the server strips the query string and never reads a token from it.
 
 ## ApiServer transport hardening (implementation specification)
 

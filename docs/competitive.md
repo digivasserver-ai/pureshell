@@ -33,7 +33,7 @@ title: Competitive Positioning — PureShell
 | **No root** | ✅ | ✅ | ✅ | ✅ (if careful) |
 | **No proot** | ✅ | ❌ (proot for Linux) | ✅ | ✅ |
 | **PTY/JNI** | ✅ Real PTY | ✅ Via Termux | ✅ | Manual |
-| **Bundled shell** | ✅ 1173-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
+| **Bundled shell** | ✅ 1844-line Apache | ❌ BusyBox (GPL) | ❌ | Your build |
 | **System shell** | ✅ `/system/bin/sh` | ✅ | ✅ | Manual |
 | **Verifiable artifacts** | ✅ Every claim | ❌ | ❌ | ❌ |
 | **Evidence-gated commits** | ✅ CI gate | ❌ | ❌ | ❌ |
@@ -55,7 +55,7 @@ PureShell is **Apache-2.0** — permissive, commercial-friendly, includes patent
 - aShellYou is closed-source, paid, no HTTP API
 - Custom JNI is 6-12 months of R&D you don't need
 
-PureShell: **APK-only, stock Android, API 23+, zero native deps beyond libc.**
+PureShell: **APK-only, stock Android, API 26+, zero native deps beyond libc.**
 
 ### 3. Evidence-Gated Development = Trust at Scale
 
@@ -99,7 +99,7 @@ No competitor publishes their conformance gaps.
 
 - **Zero-config**: One Gradle line, `PureShell.init(context)`
 - **Language-agnostic**: Kotlin, Java, Flutter, React Native, WebView all call HTTP
-- **Auditable**: 1173 lines shell, ~400 lines JNI, zero androidx
+- **Auditable**: 1844 lines shell, ~400 lines JNI, zero androidx
 - **Defensible**: Apache-2.0 + patent grant = legal safe
 
 ## Objection Handling
@@ -131,7 +131,7 @@ No competitor publishes their conformance gaps.
 
 1. **Publish AAR to Maven Central** — removes "build from source" friction
 2. **Sample apps** — 3 apps demonstrating MDM, Automation, AI Agent use cases
-3. **Conformance roadmap** — publish the 13 failing cases as GitHub issues with "help wanted"
+3. **Conformance roadmap** — publish the remaining differential gaps (case, heredoc, trap) as GitHub issues with "help wanted"; the 18-case harness passes 18/18
 4. **Enterprise eval kit** — pre-built APK + API docs + legal FAQ for procurement
 5. **Partner outreach** — target MDM vendors, automation platforms, AI agent frameworks
 

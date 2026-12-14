@@ -9,8 +9,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
 EXPECTED_LINES=1844
 EXPECTED_SRC_BYTES=62453
-EXPECTED_BIN_BYTES=32136
-EXPECTED_ENTRY=0x1d20
+EXPECTED_BIN_BYTES=46696
+EXPECTED_ENTRY=0x24d8
 
 fail=0
 check() { # name actual expected
@@ -44,11 +44,11 @@ done
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 12208 lib/arm64-v8a/libptyjni.so
-30456 assets/bin/x86/sh
-32136 assets/bin/arm64-v8a/sh
-32136 assets/bin/sh
-32488 assets/bin/armeabi-v7a/sh
-33896 assets/bin/x86_64/sh
+45988 assets/bin/x86/sh
+46696 assets/bin/arm64-v8a/sh
+46696 assets/bin/sh
+49224 assets/bin/armeabi-v7a/sh
+49152 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
@@ -286,6 +286,34 @@ fi
 # Docs must use the static PureShell facade, not the removed instance/Session forms.
 if grep -rqE 'PureShell\.instance|shell\.(run|runStreaming|openSession|runScript)\(|session\.onOutput' "$ROOT/docs"; then
   echo "FAIL stale documented API call found (instance/shell/session.onOutput)"; fail=1
+fi
+
+# Cross-document consistency: current-tense docs must not carry superseded
+# measurements or claims the code no longer makes. Historical records
+# (provenance milestones, compliance growth note, session logs) are exempt.
+CURRENT_DOCS="$ROOT/README.md $ROOT/docs/brand.md $ROOT/docs/competitive.md $ROOT/docs/why-pureshell.md $ROOT/docs/architecture.md $ROOT/docs/getting-started.md $ROOT/docs/index.md"
+for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell'; do
+  if grep -q "$stale" $CURRENT_DOCS; then
+    echo "FAIL stale claim '$stale' present in current docs (see cross-doc audit 2026-12-14)"; fail=1
+  fi
+done
+echo "OK   no superseded measurements/claims in current docs"
+# Committed SDK shell binaries present for every ABI (canonical artifacts).
+for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+  SSDK_BIN="$ROOT/pureshell-sdk/src/main/assets/bin/$abi/sh"
+  if [ -s "$SSDK_BIN" ]; then echo "OK   SDK shell binary present ($abi)"; else echo "FAIL SDK shell binary missing ($abi)"; fail=1; fi
+done
+# Token/auth facts must match code (NONCE_BYTES=32, per-run, header-only).
+grep -q '32 bytes' "$ROOT/docs/api.md" || { echo "FAIL docs/api.md must state 32-byte token"; fail=1; }
+if grep -q '16 bytes\|auto-generated on first run\|generated on first run' "$ROOT/docs/api.md" "$ROOT/docs/security.md"; then
+  echo "FAIL stale token-size/lifetime claim (16 bytes / first-run) in api/security docs"; fail=1
+fi
+grep -qi 'per-run' "$ROOT/docs/api.md" || { echo "FAIL docs/api.md must state per-run secret"; fail=1; }
+# Gradle wrapper must exist and pin the version (fresh clones have no system gradle).
+if [ -x "$ROOT/gradlew" ] && grep -q 'gradle-9.8.0' "$ROOT/gradle/wrapper/gradle-wrapper.properties"; then
+  echo "OK   Gradle wrapper present (9.8.0)"
+else
+  echo "FAIL gradlew missing or wrapper not pinned to 9.8.0"; fail=1
 fi
 
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"

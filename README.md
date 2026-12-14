@@ -227,7 +227,7 @@ wc -l -c app/src/main/c/shell.c
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 38,072 bytes
+# 46,696 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh
@@ -235,7 +235,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 8 artifacts: 4× libptyjni.so + 4× sh
+# 9 artifacts: 4× libptyjni.so + 5× sh
 
 # Verify no GPL
 unzip -l app-debug.apk | grep -ci gpl
