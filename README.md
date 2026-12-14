@@ -76,7 +76,7 @@ println("Output: ${result.stdout}")
 
 Download the latest signed APK:
 
-- **Release (signed)**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (801 KB)
+- **Release (signed)**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (789 KB)
 - **Debug**: [Releases page](https://github.com/digivasserver-ai/pureshell/releases)
 
 ```bash

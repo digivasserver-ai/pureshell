@@ -22,6 +22,14 @@ android {
     // clang already targets the same bionic ABI. See tools/build_pty.sh.
     sourceSets["main"].jniLibs.srcDir("src/main/prebuilt")
 
+    // Shell binaries are committed prebuilts in pureshell-sdk (canonical, tracked in git).
+    // Point assets directly at that directory: no copy step, no generated files in the
+    // app source tree, and the APK always ships the exact committed SDK shell binaries.
+    // Rebuild them manually with tools/build_shell.sh (pinned toolchain) and commit.
+    sourceSets["main"].assets.setSrcDirs(
+        listOf(project(":pureshell-sdk").layout.projectDirectory.dir("src/main/assets").asFile)
+    )
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -43,24 +51,9 @@ android {
     }
 }
 
-// Copy prebuilt shell binaries from pureshell-sdk module to app assets
-tasks.register("copyShellBinaries", Copy::class) {
-    from(project(":pureshell-sdk").layout.projectDirectory.dir("src/main/assets/bin"))
-    into(layout.projectDirectory.dir("src/main/assets/bin"))
-    include("**/sh")
-}
-
-// Ensure shell binaries are copied before assembly
-afterEvaluate {
-    tasks.findByName("assembleDebug")?.dependsOn("copyShellBinaries")
-    tasks.findByName("assembleRelease")?.dependsOn("copyShellBinaries")
-    // Also declare explicit dependency from merge tasks
-    tasks.configureEach {
-        if (name.startsWith("merge") && name.endsWith("Assets")) {
-            dependsOn("copyShellBinaries")
-        }
-    }
-}
+// (No copyShellBinaries task: app assets point directly at the SDK's committed
+//  prebuilt shell binaries via sourceSets above. A copy into src/ made the
+//  release lint-model task fail Gradle's implicit-dependency validation.)
 
 dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
