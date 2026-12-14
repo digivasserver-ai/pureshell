@@ -21,6 +21,7 @@ class MainActivity : Activity(), TerminalView.Listener {
     private lateinit var tv: TerminalView
     private lateinit var status: TextView
     private var session: ShellSession? = null
+    private var privSession: PrivSession? = null
 
     private val debugInputReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -97,14 +98,18 @@ class MainActivity : Activity(), TerminalView.Listener {
         val privButton = Button(this).apply {
             text = "Priv"
             setOnClickListener {
-                status.text = "priv: requesting Shizuku binder…"
-                Thread {
-                    val res = try {
-                        PrivClient.runCommand(this@MainActivity, filesDir,
-                            arrayOf("/system/bin/sh", "-c", "id"), null, null)
-                    } catch (e: Exception) { "FAIL exc: $e" }
-                    runOnUiThread { status.text = "priv: $res" }
-                }.start()
+                if (!isShizukuAvailable()) {
+                    showShizukuSetupDialog()
+                } else {
+                    status.text = "priv: requesting Shizuku binder…"
+                    Thread {
+                        val res = try {
+                            PrivClient.runCommand(this@MainActivity, filesDir,
+                                arrayOf("/system/bin/sh", "-c", "id"), null, null)
+                        } catch (e: Exception) { "FAIL exc: $e" }
+                        runOnUiThread { status.text = "priv: $res" }
+                    }.start()
+                }
             }
         }
         keyRow.addView(privButton)
@@ -182,5 +187,46 @@ class MainActivity : Activity(), TerminalView.Listener {
         unregisterReceiver(debugInputReceiver)
         session?.stop()
         super.onDestroy()
+    }
+
+    /** Check if Shizuku service is available and has granted permission. */
+    private fun isShizukuAvailable(): Boolean {
+        try {
+            val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", "ps -A 2>/dev/null | grep -c shizuku_server"))
+            val output = readFully(process.inputStream).trim()
+            process.waitFor()
+            val count = output.toIntOrNull() ?: 0
+            if (count == 0) return false
+            // Also check if permission was granted
+            val process2 = Runtime.getRuntime().exec(arrayOf("sh", "-c", "dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -c 'af.shizuku.plus.permission.API_V23.*granted=true'"))
+            val output2 = readFully(process2.inputStream).trim()
+            process2.waitFor()
+            return (output2.toIntOrNull() ?: 0) > 0
+        } catch (e: Exception) {
+            return false
+        }
+    }
+
+    /** Show dialog to guide user to Shizuku setup. */
+    private fun showShizukuSetupDialog() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Shizuku Required")
+            .setMessage("The Priv feature requires Shizuku to be running with permission granted.\n\nPlease open the Dashboard → Connections → Shizuku Setup to start Shizuku and grant permission.")
+            .setPositiveButton("Open Shizuku Setup") { _, _ ->
+                startActivity(Intent(this, dev.lab.pureshell.deepsync.ShizukuSetupActivity::class.java))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun readFully(input: java.io.InputStream): String {
+        val reader = java.io.BufferedReader(java.io.InputStreamReader(input))
+        val sb = StringBuilder()
+        var line: String? = reader.readLine()
+        while (line != null) {
+            sb.append(line).append("\n")
+            line = reader.readLine()
+        }
+        return sb.toString()
     }
 }

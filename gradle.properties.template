@@ -1,0 +1,12 @@
+# PureShell Gradle Properties Template
+# Copy this file to gradle.properties and fill in your credentials
+# DO NOT COMMIT gradle.properties with real credentials!
+
+# Maven Central (Sonatype OSSRH) credentials
+# ossrhUsername=your_sonatype_username
+# ossrhPassword=your_sonatype_password
+
+# GPG signing configuration
+# signing.keyId=your_gpg_key_id
+# signing.password=your_gpg_passphrase
+# signing.secretKeyRingFile=/path/to/secring.gpg

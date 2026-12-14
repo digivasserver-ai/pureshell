@@ -247,6 +247,13 @@ class DashboardActivity : Activity() {
             background = rounded(0xFF374151, 24f); setPadding(20, 14, 20, 14)
             setOnClickListener { startActivity(Intent(this@DashboardActivity, ShizukuSetupActivity::class.java)) }
         })
+        connectionsSection.addView(Button(this).apply {
+            text = "📱 Get Shizuku on Google Play"; setTextColor(0xFFF3F4F6.toInt()); textSize = 15f
+            background = rounded(0xFF1E8E3E, 24f); setPadding(20, 14, 20, 14)
+            setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api")))
+            }
+        })
         connectionsSection.visibility = View.GONE
         root.addView(connectionsSection)
 

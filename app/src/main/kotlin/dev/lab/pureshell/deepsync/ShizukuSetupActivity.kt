@@ -49,7 +49,7 @@ class ShizukuSetupActivity : Activity() {
         })
 
         val steps = listOf(
-            "1. Install Shizuku from F-Droid or Google Play (shizuku-v13.7.0)",
+            "1. Install Shizuku: Google Play → <a href=\"https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api\">Shizuku</a> or F-Droid",
             "2. Enable Developer Options → Wireless debugging on the phone",
             "3. Pair Shizuku: adb pair <phone-ip:port> <pairing-code>",
             "4. Start Shizuku in the app, then tap 'Start Shizuku' below",
