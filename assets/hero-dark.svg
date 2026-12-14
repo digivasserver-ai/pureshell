@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#16213e"/>
+    </linearGradient>
+    <linearGradient id="textGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6ea8fe"/>
+      <stop offset="100%" stop-color="#bb86fc"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="200" fill="url(#bgGradient)"/>
+
+  <!-- Subtle pattern -->
+  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#2d3748" stroke-width="0.5" opacity="0.3"/>
+  </pattern>
+  <rect width="1200" height="200" fill="url(#grid)" opacity="0.2"/>
+
+  <!-- Animated wave -->
+  <path d="M0,150 Q300,120 600,150 T1200,150 L1200,200 L0,200 Z" fill="#6ea8fe" opacity="0.12">
+    <animate attributeName="d" dur="8s" repeatCount="indefinite"
+      values="
+        M0,150 Q300,120 600,150 T1200,150 L1200,200 L0,200 Z;
+        M0,150 Q300,180 600,150 T1200,150 L1200,200 L0,200 Z;
+        M0,150 Q300,120 600,150 T1200,150 L1200,200 L0,200 Z
+      "/>
+  </path>
+
+  <!-- Second wave -->
+  <path d="M0,170 Q300,140 600,170 T1200,170 L1200,200 L0,200 Z" fill="#bb86fc" opacity="0.1">
+    <animate attributeName="d" dur="10s" repeatCount="indefinite"
+      values="
+        M0,170 Q300,140 600,170 T1200,170 L1200,200 L0,200 Z;
+        M0,170 Q300,200 600,170 T1200,170 L1200,200 L0,200 Z;
+        M0,170 Q300,140 600,170 T1200,170 L1200,200 L0,200 Z
+      "/>
+  </path>
+
+  <!-- Terminal prompt animation -->
+  <g transform="translate(150, 40)">
+    <text x="0" y="24" font-family="'JetBrains Mono', 'Fira Code', 'Monospace'" font-size="14" fill="#6ea8fe" font-family="monospace">
+      <tspan>$</tspan>
+      <tspan class="typing" style="animation: blink 1s infinite;">_</tspan>
+    </text>
+    <style>
+      @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+    </style>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="80" text-anchor="middle" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="48" font-weight="700" fill="url(#textGradient)" filter="url(#glow)">
+    PureShell
+  </text>
+
+  <!-- Subtitle -->
+  <text x="600" y="130" text-anchor="middle" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="400" fill="#e2e8f0">
+    Shell as a Capability for Android
+  </text>
+
+  <!-- Tagline -->
+  <text x="600" y="160" text-anchor="middle" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="500" fill="#6ea8fe">
+    Apache-2.0 · No Root · No Proot · No GPL
+  </text>
+
+  <!-- Badge row -->
+  <g transform="translate(600, 185)">
+    <rect x="-280" y="-10" width="560" height="20" rx="4" fill="#2d3748"/>
+    <text x="0" y="4" text-anchor="middle" font-family="monospace" font-size="10" fill="#a0aec0">
+      Apache-2.0   │   No Root   │   No Proot   │   No GPL   │   Embeddable SDK
+    </text>
+  </g>
+</svg>

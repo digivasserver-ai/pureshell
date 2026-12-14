@@ -1,0 +1,68 @@
+name: Feature Request
+description: Suggest a new feature or enhancement for PureShell
+title: "[FEATURE] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature! Please describe what you'd like to see.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: |
+        What problem does this feature solve? What use case does it enable?
+      placeholder: |
+        As an MDM vendor, I need to run compliance scripts on managed devices
+        without requiring root or a separate Termux installation...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: |
+        Describe the feature you'd like. Include API changes, CLI flags, config options, etc.
+      placeholder: |
+        Add a `runScriptWithTimeout(script, timeoutMs, shellMode)` method to the SDK...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of PureShell does this affect?
+      options:
+        - SDK (PureShell.kt, ShellSession.kt)
+        - Native shell (shell.c, ptyjni.c)
+        - HTTP API (ApiServer.kt, SyncService)
+        - UI (MainActivity, TerminalView, TerminalEmulator)
+        - Build system (Gradle, NDK, ABI variants)
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope & Impact
+      options:
+        - label: Breaking change (API/behavior change)
+        - label: Requires native code changes (shell.c / ptyjni.c)
+        - label: Requires new ABI builds
+        - label: Documentation update needed
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: What other approaches did you consider?
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Willing to Implement?
+      options:
+        - label: Yes, I can implement this
+        - label: No, but I can test/review

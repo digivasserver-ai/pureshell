@@ -1,0 +1,93 @@
+# Security Policy
+
+## Supported Versions
+
+| Version | Supported |
+|---------|-----------|
+| 1.2.x (current) | ✅ |
+| < 1.2.0 | ❌ |
+
+## Reporting a Vulnerability
+
+**Do not open a public issue for security vulnerabilities.**
+
+Instead, report privately via:
+
+- **Email**: security@digivas.io (PGP key available on request)
+- **GitHub Security Advisories**: Use the "Report a vulnerability" tab
+
+Include:
+- Description of the vulnerability
+- Steps to reproduce
+- Affected versions
+- Potential impact
+- Any known mitigations
+
+We aim to acknowledge within 48 hours and provide a remediation timeline within 7 days.
+
+## Threat Model
+
+PureShell's security architecture is documented in [docs/security.md](docs/security.md).
+
+### Key Properties
+
+| Property | Implementation |
+|----------|----------------|
+| **Transport** | Abstract Unix domain socket (`@pureshell.sock`) preferred; TCP loopback (`127.0.0.1:8795`) opt-in |
+| **Authentication** | 256-bit Bearer token (32 bytes `SecureRandom`), constant-time comparison |
+| **Token Storage** | App-private `SharedPreferences`; release build blocks `run-as` |
+| **Authorization** | Per-request header (`Authorization: Bearer <token>`) or query param (discouraged) |
+| **Rate Limiting** | 5 requests / 10 seconds per UID (UDS) or global (TCP) |
+| **Token Lifetime** | No automatic rotation; user rotates via Settings |
+| **Network Exposure** | Loopback-only by default; LAN binding opt-in |
+
+### Verified Controls
+
+| Control | Verification |
+|---------|--------------|
+| Abstract UDS cross-UID isolation | `EACCES` on cross-UID connect (verified on-device) |
+| Constant-time token comparison | `MessageDigest.isEqual` (code review + test) |
+| Auth failure delay | 120 ms delay on well-formed requests (timing test) |
+| Token rotation on server restart | Per-run secret, old secret rejected (integration test) |
+| Rate limit recovery | 5 req/10s with automatic recovery (load test) |
+
+### Known Residual Risks
+
+1. **Loopback TCP shared across apps** — token is only barrier; use UDS for production
+2. **Token at rest unencrypted** — relies on app sandbox + release `run-as` denial
+3. **No automatic token rotation** — user must rotate manually
+4. **No TLS** — loopback-only default makes acceptable; LAN mode sends cleartext
+5. **Abstract UDS SELinux dependence** — cross-UID isolation is platform policy, not guaranteed across all builds
+
+## Scope
+
+This policy covers:
+- PureShell SDK (`pureshell-sdk/`)
+- PureShell App (`app/`)
+- Embedded HTTP API server (`deepsync/ApiServer.kt`)
+- Native PTY/JNI bridge (`ptyjni.c`)
+
+Out of scope:
+- Android OS vulnerabilities
+- Device-specific SELinux policies
+- Rooted/compromised device scenarios
+- Social engineering / physical access
+
+## Disclosure Timeline
+
+| Milestone | Target |
+|-----------|--------|
+| Acknowledgment | 48 hours |
+| Triage & Impact Assessment | 7 days |
+| Fix Development | 30 days (critical), 90 days (moderate) |
+| Coordinated Disclosure | After fix released + 14 days |
+
+## Hall of Fame
+
+We recognize responsible disclosure:
+
+*None yet — be the first!*
+
+---
+
+**Questions?** Email security@digivas.io

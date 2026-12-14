@@ -1,0 +1,80 @@
+name: Bug Report
+description: Report a bug in PureShell
+title: "[BUG] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the sections below.
+  - type: input
+    id: version
+    attributes:
+      label: PureShell Version
+      description: |
+        Run `git describe --tags` or check the APK versionName.
+        Example: `v1.2.0-rc4` or `1.2.0-deepsync`
+      placeholder: v1.2.0-rc4
+    validations:
+      required: true
+  - type: dropdown
+    id: shell_mode
+    attributes:
+      label: Shell Mode
+      description: Which shell mode were you using?
+      options:
+        - Bundled (Apache-2.0 shell)
+        - System (/system/bin/sh = mksh)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device / Emulator
+      description: |
+        Model, Android version, ABI.
+        Example: `SM-S721B (r12s), Android 17, arm64-v8a`
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Clear, numbered steps to reproduce the bug.
+      placeholder: |
+        1. Start PureShell
+        2. Run command: `for i in a b; do echo $i; done`
+        3. Observe output
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Output
+      description: |
+        Relevant logs from `adb logcat`, `pty_raw.log`, or terminal output.
+        Paste as code block.
+      render: text
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Verification
+      options:
+        - label: I have run `bash tools/verify_measurements.sh` and it passes
+        - label: I have tested with both Bundled and System shell modes
+        - label: I have searched existing issues for duplicates

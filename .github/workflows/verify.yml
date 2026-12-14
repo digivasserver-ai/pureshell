@@ -1,0 +1,112 @@
+name: Verify PureShell
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify Measurements & Conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 36
+          ndk-version: r29c
+          cmdline-tools-version: latest
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Make scripts executable
+        run: |
+          chmod +x tools/*.sh
+          chmod +x conformance/*.py
+          chmod +x conformance/*.sh
+
+      - name: Verify measurements
+        run: bash tools/verify_measurements.sh
+        working-directory: /root/pureshell
+
+      - name: Build APK
+        run: bash tools/build_apk.sh
+        working-directory: /root/pureshell
+        timeout-minutes: 20
+
+      - name: Run conformance tests (host)
+        run: python3 conformance/run.py /bin/sh
+        working-directory: /root/pureshell
+
+      - name: Run conformance tests (bundled shell)
+        run: |
+          # Extract shell binary from APK
+          unzip -q app/build/outputs/apk/debug/app-debug.apk assets/bin/sh -d /tmp/
+          python3 conformance/run.py /tmp/assets/bin/sh
+        working-directory: /root/pureshell
+
+      - name: Run SDK contract tests
+        run: ./gradlew :pureshell-sdk:connectedDebugAndroidTest --no-daemon
+        working-directory: /root/pureshell
+        timeout-minutes: 15
+
+      - name: Run API hardening tests
+        run: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+        working-directory: /root/pureshell
+        timeout-minutes: 15
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pureshell-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+  pages-deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+          working-directory: docs
+      - run: bundle install
+        working-directory: docs
+      - run: bundle exec jekyll build --destination ../_site
+        working-directory: docs
+        env:
+          JEKYLL_ENV: production
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
