@@ -26,7 +26,7 @@ class MainActivity : Activity(), TerminalView.Listener {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_DEBUG_INPUT) return
             val line = intent.getStringExtra("line") ?: return
-            session?.input(line + "\n")
+            onInput((line + "\n").toByteArray(Charsets.UTF_8))
         }
     }
 
@@ -130,7 +130,6 @@ class MainActivity : Activity(), TerminalView.Listener {
     }
 
     private fun startSession(shellPath: String? = null) {
-        try { java.io.File(applicationContext.filesDir, "last_exit.txt").delete() } catch (_: Exception) {}
         session?.stop()
         session = null
         val rows = tv.rowsForLayout()
@@ -169,7 +168,10 @@ class MainActivity : Activity(), TerminalView.Listener {
     override fun onBackPressed() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(tv.windowToken, 0)
-        if (session?.isRunning == true) {
+        val ps = privSession
+        if (ps != null) {
+            ps.input("\u0003".toByteArray(Charsets.UTF_8))
+        } else if (session?.isRunning == true) {
             session?.input("\u0003")
         } else {
             super.onBackPressed()

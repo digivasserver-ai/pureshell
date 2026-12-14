@@ -6,10 +6,10 @@
 # Update EXPECTED_* in the same commit whenever shell.c intentionally changes.
 set -eu
 ROOT=/root/pureshell
-EXPECTED_LINES=1173
-EXPECTED_SRC_BYTES=38178
-EXPECTED_BIN_BYTES=32136
-EXPECTED_ENTRY=0x1d20
+EXPECTED_LINES=1844
+EXPECTED_SRC_BYTES=62453
+EXPECTED_BIN_BYTES=38072
+EXPECTED_ENTRY=0x1fd8
 
 fail=0
 check() { # name actual expected
@@ -34,16 +34,15 @@ for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.
   if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
 done
 
-# Native inventory: every size+name in the APK must match the expected set,
-# and no doc may still claim the stale pre-multi-ABI inventory.
-EXPECTED_INVENTORY="32136 assets/bin/sh
+# Native inventory: every size+name in the APK must match the expected set.
+EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 11832 lib/arm64-v8a/libptyjni.so
-30456 assets/bin/x86/sh
-32488 assets/bin/armeabi-v7a/sh
-9500 lib/x86/libptyjni.so
-33896 assets/bin/x86_64/sh
-10456 lib/armeabi-v7a/libptyjni.so"
+37076 assets/bin/x86/sh
+38072 assets/bin/sh
+39188 assets/bin/armeabi-v7a/sh
+40600 assets/bin/x86_64/sh
+9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
 if [ "$ACTUAL_INVENTORY" = "$EXPECTED_SORTED" ]; then

@@ -158,6 +158,90 @@ object PrivClient {
         return result
     }
 
+    data class RemoteProc(val binder: IBinder, val stdin: ParcelFileDescriptor,
+                          val stdout: ParcelFileDescriptor, val stderr: ParcelFileDescriptor)
+
+    /** Attach (or reuse a live attachment) and ensure permission. Off-main-thread only.
+     *  Returns true when granted. Reuses the one-shot latches from runCommand. */
+    fun ensureAttached(ctx: Context, filesDir: File): Boolean {
+        logFile = File(filesDir, "priv_test.log")
+        val existing = service
+        if (existing != null && existing.pingBinder() && attachReply != null) {
+            logLine("ensureAttached: reusing live attachment granted=$granted")
+            if (granted) return true
+        } else {
+            val pkg = ctx.packageName
+            val extras = Bundle().apply { putBinder("binder", deliveryBinder) }
+            val intent = Intent(REQUEST_BINDER_ACTION)
+                .setPackage(shizukuPackage(ctx))
+                .addFlags(32)
+                .putExtra("data", extras)
+                .putExtra("callingPackage", pkg)
+                .putExtra("callingUid", android.os.Process.myUid())
+            ctx.sendBroadcast(intent)
+            logLine("ensureAttached: REQUEST_BINDER sent")
+            if (!binderLatch.await(20, TimeUnit.SECONDS)) { logLine("ensureAttached FAIL: no delivery"); return false }
+            val svc = service ?: run { logLine("ensureAttached FAIL: null binder"); return false }
+            val p1 = Parcel.obtain(); val r1 = Parcel.obtain()
+            try {
+                p1.writeInterfaceToken(SERVICE_DESCRIPTOR)
+                p1.writeStrongBinder(appCallback)
+                p1.writeInt(1)
+                val attachBundle = Bundle().apply {
+                    putInt("shizuku:attach-api-version", API_VERSION)
+                    putString("shizuku:attach-package-name", pkg)
+                }
+                attachBundle.writeToParcel(p1, 0)
+                svc.transact(17, p1, r1, 0); r1.readException()
+            } finally { p1.recycle(); r1.recycle() }
+            if (!attachLatch.await(10, TimeUnit.SECONDS)) { logLine("ensureAttached FAIL: no attach reply"); return false }
+        }
+        if (!granted) {
+            val svc = service ?: return false
+            val p2 = Parcel.obtain(); val r2 = Parcel.obtain()
+            try {
+                p2.writeInterfaceToken(SERVICE_DESCRIPTOR); p2.writeInt(0)
+                svc.transact(14, p2, r2, 0); r2.readException()
+            } finally { p2.recycle(); r2.recycle() }
+            logLine("ensureAttached: permission requested, waiting for owner tap...")
+            if (!permLatch.await(120, TimeUnit.SECONDS)) { logLine("ensureAttached FAIL: permission unanswered"); return false }
+            if (!permAllowed) { logLine("ensureAttached FAIL: permission denied"); return false }
+            granted = true
+        }
+        logLine("ensureAttached OK granted=true")
+        return true
+    }
+
+    /** Spawn a process on the Shizuku server; null on failure (logged). Off-main-thread. */
+    fun spawnRemote(cmd: Array<String>, env: Array<String>?, cwd: String?): RemoteProc? {
+        val svc = service ?: return null
+        val p = Parcel.obtain(); val r = Parcel.obtain()
+        val remote: IBinder
+        try {
+            p.writeInterfaceToken(SERVICE_DESCRIPTOR)
+            p.writeStringArray(cmd); p.writeStringArray(env); p.writeString(cwd)
+            svc.transact(7, p, r, 0); r.readException()
+            remote = r.readStrongBinder() ?: run { logLine("spawnRemote FAIL: null remote"); return null }
+        } catch (e: Exception) { logLine("spawnRemote FAIL: $e"); return null }
+        finally { p.recycle(); r.recycle() }
+        val stdin = remoteFd(remote, 1) ?: return null
+        val stdout = remoteFd(remote, 2) ?: return null
+        val stderr = remoteFd(remote, 3) ?: return null
+        logLine("spawnRemote OK cmd=${cmd.joinToString(" ")}")
+        return RemoteProc(remote, stdin, stdout, stderr)
+    }
+
+    fun waitExit(remote: IBinder, timeoutSec: Long): Int = remoteInt(remote, 4, timeoutSec)
+
+    fun destroyRemote(remote: IBinder) {
+        val p = Parcel.obtain(); val r = Parcel.obtain()
+        try {
+            p.writeInterfaceToken("moe.shizuku.server.IRemoteProcess")
+            remote.transact(6, p, r, 0); r.readException()
+        } catch (_: Exception) {}
+        finally { p.recycle(); r.recycle() }
+    }
+
     private fun remoteFd(remote: IBinder, code: Int): ParcelFileDescriptor? {
         val p = Parcel.obtain(); val r = Parcel.obtain()
         return try {

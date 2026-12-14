@@ -27,12 +27,29 @@
 #include <poll.h>
 #include <ctype.h>
 #include <dirent.h>
+#include <fnmatch.h>
 #include <sys/utsname.h>
 
 #define MAX_LINE 4096
 #define MAX_ARGS 128
 
 static int g_last_status = 0;
+
+/* positional parameters ($1..$9, $#, $@) set by the `set` builtin */
+static char *g_pos[10];
+static int g_npos = 0;
+
+/* EXIT trap action string (`trap 'cmd' EXIT`), run once at shell exit */
+static char *g_trap_exit = NULL;
+
+/* loop/function control flags: break/continue are consumed by the nearest
+ * loop; return is consumed by the innermost function call. */
+static int g_break = 0;
+static int g_continue = 0;
+static int g_returning = 0;
+static int g_func_depth = 0;
+static int g_loop_depth = 0;      // nested loop depth; break/continue error at 0
+static int g_return_status = 0;   /* status 'return N' asked for; separate from g_last_status */
 
 /* ---- dynamic string buffer -------------------------------------------- */
 
@@ -68,18 +85,31 @@ static char *xstrdup_range(const char *s, size_t n) {
 /* ---- forward declarations ---------------------------------------------- */
 
 static int execute_line(const char *line);
+static int run_statement(const char *text);   /* compound-aware: line + if/while/for/funcs */
+static char *read_line(void);
 static char *capture_command(const char *cmd);
+static char *expand_word(const char *s);
 
 /* ---- arithmetic expansion ---------------------------------------------- */
 
 static const char *g_arith_s;
 static int g_arith_i;
 
+/* Unsupported constructs must fail loudly (stderr + status 2), never silently
+ * expand to empty/wrong output — a script must not get a plausible wrong answer. */
+static void unsupported(const char *what, const char *detail) {
+    fprintf(stderr, "pureshell: unsupported %s: %s\n", what, detail);
+    g_last_status = 2;
+}
+
 static void arith_skip_spaces(void) {
     while (g_arith_s[g_arith_i] && isspace((unsigned char)g_arith_s[g_arith_i])) g_arith_i++;
 }
 
 static int arith_expr(void);
+static int arith_and(void);
+static int arith_cmp(void);
+static int arith_add(void);
 
 static int arith_factor(void) {
     arith_skip_spaces();
@@ -91,14 +121,14 @@ static int arith_factor(void) {
         if (g_arith_s[g_arith_i] == ')') g_arith_i++;
         return v;
     }
+    if (c == '!') { g_arith_i++; return !arith_factor(); }
     if (c == '-') { g_arith_i++; return -arith_factor(); }
     if (c == '+') { g_arith_i++; return arith_factor(); }
     if (isdigit((unsigned char)c)) {
-        int v = 0;
-        while (isdigit((unsigned char)g_arith_s[g_arith_i])) {
-            v = v * 10 + (g_arith_s[g_arith_i++] - '0');
-        }
-        return v;
+        char *end = NULL;
+        long v = strtol(g_arith_s + g_arith_i, &end, 0);  /* 0x hex, leading 0 octal */
+        if (end && end > g_arith_s + g_arith_i) g_arith_i = (int)(end - g_arith_s);
+        return (int)v;
     }
     if (isalpha((unsigned char)c) || c == '_') {
         char name[64];
@@ -111,7 +141,11 @@ static int arith_factor(void) {
         const char *val = getenv(name);
         return val ? atoi(val) : 0;
     }
-    if (c) g_arith_i++;
+    if (c) {
+        char detail[2] = {c, '\0'};
+        unsupported("arithmetic token", detail);
+        g_arith_i++;
+    }
     return 0;
 }
 
@@ -130,7 +164,7 @@ static int arith_term(void) {
     }
 }
 
-static int arith_expr(void) {
+static int arith_add(void) {
     int v = arith_term();
     for (;;) {
         arith_skip_spaces();
@@ -139,6 +173,50 @@ static int arith_expr(void) {
         g_arith_i++;
         int rhs = arith_term();
         v = (c == '+') ? v + rhs : v - rhs;
+    }
+}
+
+/* relational + equality, above additive: < <= > >= == != */
+static int arith_cmp(void) {
+    int v = arith_add();
+    for (;;) {
+        arith_skip_spaces();
+        char c = g_arith_s[g_arith_i];
+        char c2 = g_arith_s[g_arith_i + 1];
+        int op = 0;  /* 1:< 2:<= 3:> 4:>= 5:== 6:!= */
+        if (c == '<' && c2 == '=') op = 2;
+        else if (c == '>' && c2 == '=') op = 4;
+        else if (c == '=' && c2 == '=') op = 5;
+        else if (c == '!' && c2 == '=') op = 6;
+        else if (c == '<') op = 1;
+        else if (c == '>') op = 3;
+        else return v;
+        g_arith_i += (op >= 2 && op <= 6) ? 2 : 1;
+        int rhs = arith_add();
+        v = (op == 1) ? v < rhs : (op == 2) ? v <= rhs : (op == 3) ? v > rhs
+          : (op == 4) ? v >= rhs : (op == 5) ? v == rhs : v != rhs;
+    }
+}
+
+static int arith_and(void) {
+    int v = arith_cmp();
+    for (;;) {
+        arith_skip_spaces();
+        if (g_arith_s[g_arith_i] == '&' && g_arith_s[g_arith_i + 1] == '&') {
+            g_arith_i += 2;
+            v = (v && arith_cmp());
+        } else return v;
+    }
+}
+
+static int arith_expr(void) {  /* logical or, top level */
+    int v = arith_and();
+    for (;;) {
+        arith_skip_spaces();
+        if (g_arith_s[g_arith_i] == '|' && g_arith_s[g_arith_i + 1] == '|') {
+            g_arith_i += 2;
+            v = (v || arith_and());
+        } else return v;
     }
 }
 
@@ -223,6 +301,60 @@ static int find_matching_paren(const char *s, int i, int mode) {
     return -1;
 }
 
+/* Value of a ${...} expansion. Supports ${NAME}, ${#NAME}, and the
+ * -, :- , =, :=, +, :+, ?, :? operators (word is itself expanded).
+ * Anything else (%, #, /, @, substring, ...) fails loudly via unsupported(). */
+static char *braced_value(const char *inner) {
+    if (inner[0] == '#' && (isalpha((unsigned char)inner[1]) || inner[1] == '_')) {
+        const char *p = inner + 1;
+        while (isalnum((unsigned char)*p) || *p == '_') p++;
+        if (*p == '\0') {
+            const char *v = getenv(inner + 1);
+            char num[16];
+            snprintf(num, sizeof(num), "%d", v ? (int)strlen(v) : 0);
+            return xstrdup_range(num, strlen(num));
+        }
+        unsupported("expansion", inner);
+        return xstrdup_range("", 0);
+    }
+    int n = 0;
+    while (isalnum((unsigned char)inner[n]) || inner[n] == '_') n++;
+    if (n == 0 || !(isalpha((unsigned char)inner[0]) || inner[0] == '_')) {
+        unsupported("expansion", inner);
+        return xstrdup_range("", 0);
+    }
+    char *name = xstrdup_range(inner, (size_t)n);
+    const char *rest = inner + n;
+    const char *val = getenv(name);
+    int is_set = val != NULL;
+    int nonempty = is_set && val[0] != '\0';
+    char *result;
+    if (rest[0] == '\0') {
+        result = xstrdup_range(val ? val : "", val ? strlen(val) : 0);
+    } else {
+        int colon = rest[0] == ':';
+        char op = colon ? rest[1] : rest[0];
+        const char *word = rest + (colon ? 2 : 1);
+        int present = colon ? nonempty : is_set;
+        if (op == '-') {
+            result = present ? xstrdup_range(val, strlen(val)) : expand_word(word);
+        } else if (op == '=') {
+            if (present) result = xstrdup_range(val, strlen(val));
+            else { result = expand_word(word); setenv(name, result, 1); }
+        } else if (op == '+') {
+            result = present ? expand_word(word) : xstrdup_range("", 0);
+        } else if (op == '?') {
+            if (present) result = xstrdup_range(val, strlen(val));
+            else { unsupported("parameter", name); result = xstrdup_range("", 0); }
+        } else {
+            unsupported("expansion", inner);
+            result = xstrdup_range("", 0);
+        }
+    }
+    free(name);
+    return result;
+}
+
 static void append_dollar(StrBuf *out, const char *s, int *pi) {
     int i = *pi;
     char next = s[i + 1];
@@ -251,10 +383,11 @@ static void append_dollar(StrBuf *out, const char *s, int *pi) {
     if (next == '{') {
         int j = i + 2;
         while (s[j] && s[j] != '}') j++;
-        char *name = xstrdup_range(s + i + 2, (size_t)(j - (i + 2)));
-        const char *val = getenv(name);
-        if (val) sb_puts(out, val);
-        free(name);
+        char *inner = xstrdup_range(s + i + 2, (size_t)(j - (i + 2)));
+        char *v = braced_value(inner);
+        sb_puts(out, v);
+        free(v);
+        free(inner);
         *pi = (s[j] == '}') ? j + 1 : j;
         return;
     }
@@ -282,7 +415,33 @@ static void append_dollar(StrBuf *out, const char *s, int *pi) {
         *pi = j;
         return;
     }
-    if (isdigit((unsigned char)next)) { *pi = i + 2; return; }
+    if (isdigit((unsigned char)next)) {
+        int d = next - '0';
+        if (d == 0) sb_puts(out, "sh");
+        else if (d <= g_npos && g_pos[d]) sb_puts(out, g_pos[d]);
+        *pi = i + 2;
+        return;
+    }
+    if (next == '#') {
+        char num[16];
+        snprintf(num, sizeof(num), "%d", g_npos);
+        sb_puts(out, num);
+        *pi = i + 2;
+        return;
+    }
+    if (next == '@' || next == '*') {
+        for (int k = 1; k <= g_npos; k++) {
+            if (k > 1) sb_putc(out, ' ');
+            if (g_pos[k]) sb_puts(out, g_pos[k]);
+        }
+        *pi = i + 2;
+        return;
+    }
+    if (next == '-') {
+        unsupported("special parameter", "-");
+        *pi = i + 2;
+        return;
+    }
     sb_putc(out, '$');
     *pi = i + 1;
 }
@@ -347,7 +506,17 @@ static char *expand_word(const char *s) {
 
 enum TokType { T_WORD, T_SEMI, T_AND, T_OR, T_PIPE, T_GT, T_GTGT, T_LT, T_EGT, T_EGTGT };
 
-typedef struct { int type; char *text; } Token;
+/* start/end are byte offsets into the SOURCE the tokenizer was given, and are
+ * half-open: [start, end), so length == end - start and the token text is
+ * source[start .. end-1]. They are recorded for T_WORD only (operators carry
+ * -1) and exist so compound statements can slice raw bodies out of the source.
+ * `text` is a SEPARATELY OWNED copy of the token (quotes/$ constructs still
+ * present); it is NOT source + start, so freeing it is always correct and
+ * never a double free. Offsets are relative to the string passed to
+ * tokenize(); the line reader passes one collected statement text, so they
+ * remain valid across multi-line compound bodies. int (not size_t) matches
+ * TokenVec.n/cap and bounds statements well below the 2 GiB concern. */
+typedef struct { int type; char *text; int start; int end; } Token;
 
 typedef struct { Token *v; int n; int cap; } TokenVec;
 
@@ -357,7 +526,7 @@ static void tok_push(TokenVec *tv, int type, char *text) {
         tv->v = realloc(tv->v, sizeof(Token) * (size_t)tv->cap);
         if (!tv->v) _exit(EXIT_FAILURE);
     }
-    tv->v[tv->n++] = (Token){type, text};
+    tv->v[tv->n++] = (Token){type, text, -1, -1};
 }
 
 static TokenVec tokenize(const char *s) {
@@ -387,7 +556,9 @@ static TokenVec tokenize(const char *s) {
 
         /* word: collect RAW text (quotes/$ constructs preserved) so
          * expansion happens at execution time in expand_word(). Only the
-         * scanning skips over quoted/substituted spans to find boundaries. */
+         * scanning skips over quoted/substituted spans to find boundaries.
+         * Offsets are kept so compound statements can slice raw bodies. */
+        int word_start = i;
         StrBuf word = {0};
         while (s[i]) {
             char ch = s[i];
@@ -432,6 +603,8 @@ static TokenVec tokenize(const char *s) {
             i++;
         }
         tok_push(&tv, T_WORD, sb_finish(&word));
+        tv.v[tv.n - 1].start = word_start;
+        tv.v[tv.n - 1].end = i;
     }
     return tv;
 }
@@ -468,10 +641,19 @@ static int sh_pwd(char **args) {
     return 1;
 }
 
+static void run_exit_trap(void) {
+    if (!g_trap_exit) return;
+    char *t = g_trap_exit;
+    g_trap_exit = NULL;  /* clear first: an `exit` in the trap must not recurse */
+    execute_line(t);
+    free(t);
+}
+
 static int sh_exit(char **args) {
     int code = (args[1] != NULL) ? atoi(args[1]) : g_last_status;
     /* In a pipeline child, exit() flushes stdio then ends the child;
      * in-process it ends the shell, which is the builtin's job. */
+    run_exit_trap();
     exit(code);
 }
 
@@ -714,10 +896,65 @@ static int sh_sysctl(char **args) {
     return rc;
 }
 
-static const char *builtin_str[] = {"cd", "pwd", "exit", "uname", "ps", "kill", "sysctl"};
+static int sh_unset(char **args) {
+    int rc = 0;
+    for (int i = 1; args[i]; i++) {
+        if (strcmp(args[i], "-v") == 0 || strcmp(args[i], "-f") == 0) continue;
+        if (unsetenv(args[i]) != 0) rc = 1;
+    }
+    return rc;
+}
+
+static int sh_set(char **args) {
+    int i = 1;
+    if (args[i] && strcmp(args[i], "--") == 0) i++;
+    if (!args[i]) { unsupported("set", "(listing variables)"); return 2; }
+    for (int k = 1; k <= 9; k++) { free(g_pos[k]); g_pos[k] = NULL; }
+    g_npos = 0;
+    for (; args[i] && g_npos < 9; i++) {
+        g_pos[++g_npos] = xstrdup_range(args[i], strlen(args[i]));
+    }
+    return 0;
+}
+
+static int sh_break(char **args) {
+    if (g_loop_depth == 0) {
+        fprintf(stderr, "pureshell: break: not in a loop\n");
+        return 2;
+    }
+    int n = (args[1] != NULL) ? atoi(args[1]) : 1;
+    g_break = (n < 1) ? 1 : n;
+    return 0;
+}
+
+static int sh_continue(char **args) {
+    if (g_loop_depth == 0) {
+        fprintf(stderr, "pureshell: continue: not in a loop\n");
+        return 2;
+    }
+    int n = (args[1] != NULL) ? atoi(args[1]) : 1;
+    g_continue = (n < 1) ? 1 : n;
+    return 0;
+}
+
+static int sh_return(char **args) {
+    if (g_func_depth == 0) {
+        fprintf(stderr, "pureshell: return: not in a function\n");
+        return 2;
+    }
+    g_return_status = args[1] ? atoi(args[1]) : g_last_status;
+    g_returning = 1;
+    return g_return_status;
+}
+
+static const char *builtin_str[] = {
+    "cd", "pwd", "exit", "uname", "ps", "kill", "sysctl", "unset", "set",
+    "break", "continue", "return"
+};
 
 static int (*builtin_func[])(char **) = {
-    &sh_cd, &sh_pwd, &sh_exit, &sh_uname, &sh_ps, &sh_kill, &sh_sysctl
+    &sh_cd, &sh_pwd, &sh_exit, &sh_uname, &sh_ps, &sh_kill, &sh_sysctl,
+    &sh_unset, &sh_set, &sh_break, &sh_continue, &sh_return
 };
 
 static int find_builtin(const char *name) {
@@ -880,11 +1117,100 @@ static void apply_assignments(SimpleCmd *cmd) {
     }
 }
 
+/* Does the RAW word contain *, ? or [ outside quotes/escapes? Quoted glob
+ * chars must stay literal, so this runs on the raw token, before expansion. */
+static int word_has_unquoted_glob(const char *s) {
+    int i = 0;
+    while (s[i]) {
+        char c = s[i];
+        if (c == '\\' && s[i + 1]) { i += 2; continue; }
+        if (c == '\'') { i++; while (s[i] && s[i] != '\'') i++; if (s[i]) i++; continue; }
+        if (c == '"') {
+            i++;
+            while (s[i] && s[i] != '"') { if (s[i] == '\\' && s[i + 1]) i++; i++; }
+            if (s[i]) i++;
+            continue;
+        }
+        if (c == '*' || c == '?' || c == '[') return 1;
+        i++;
+    }
+    return 0;
+}
+
+static int cmp_str(const void *a, const void *b) {
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* Match pattern's final component against one directory level (multi-level
+ * patterns are not supported). Returns count, or 0 for no match,
+ * in which case *out is untouched and the word stays literal (POSIX default). */
+static int glob_matches(const char *pattern, char ***out) {
+    const char *slash = strrchr(pattern, '/');
+    const char *base = slash ? slash + 1 : pattern;
+    char *dir;
+    if (!slash) dir = xstrdup_range(".", 1);
+    else if (slash == pattern) dir = xstrdup_range("/", 1);
+    else dir = xstrdup_range(pattern, (size_t)(slash - pattern));
+    DIR *d = opendir(dir);
+    if (!d) { free(dir); return 0; }
+    char **list = NULL;
+    int n = 0, cap = 0;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] == '.' && base[0] != '.') continue;
+        if (fnmatch(base, ent->d_name, 0) != 0) continue;
+        if (n >= cap) {
+            cap = cap ? cap * 2 : 8;
+            list = realloc(list, sizeof(char *) * (size_t)cap);
+            if (!list) _exit(EXIT_FAILURE);
+        }
+        if (slash) {
+            size_t need = strlen(dir) + 1 + strlen(ent->d_name) + 1;
+            char *p = malloc(need);
+            if (!p) _exit(EXIT_FAILURE);
+            snprintf(p, need, "%s/%s", dir, ent->d_name);
+            list[n++] = p;
+        } else {
+            list[n++] = xstrdup_range(ent->d_name, strlen(ent->d_name));
+        }
+    }
+    closedir(d);
+    free(dir);
+    if (n == 0) { free(list); return 0; }
+    qsort(list, (size_t)n, sizeof(char *), cmp_str);
+    *out = list;
+    return n;
+}
+
+static void argv_insert(SimpleCmd *cmd, int idx, char *word) {
+    if (cmd->argc + 1 >= cmd->acap) {
+        cmd->acap = cmd->acap ? cmd->acap * 2 : 8;
+        cmd->argv = realloc(cmd->argv, sizeof(char *) * (size_t)cmd->acap);
+        if (!cmd->argv) _exit(EXIT_FAILURE);
+    }
+    for (int k = cmd->argc; k > idx; k--) cmd->argv[k] = cmd->argv[k - 1];
+    cmd->argv[idx] = word;
+    cmd->argc++;
+    cmd->argv[cmd->argc] = NULL;
+}
+
 static void expand_simple_words(SimpleCmd *cmd) {
     for (int i = 0; i < cmd->argc; i++) {
+        int glob = word_has_unquoted_glob(cmd->argv[i]);
         char *expanded = expand_word(cmd->argv[i]);
         free(cmd->argv[i]);
         cmd->argv[i] = expanded;
+        if (glob) {
+            char **matches = NULL;
+            int nm = glob_matches(expanded, &matches);
+            if (nm > 0) {
+                free(cmd->argv[i]);
+                cmd->argv[i] = matches[0];
+                for (int m = nm - 1; m >= 1; m--) argv_insert(cmd, i + 1, matches[m]);
+                free(matches);
+                i += nm - 1;
+            }
+        }
     }
     for (int i = 0; i < cmd->nassign; i++) {
         char *expanded = expand_word(cmd->assigns[i]);
@@ -958,6 +1284,65 @@ static int exec_simple_forked(SimpleCmd *cmd) {
     return wait_status(pid);
 }
 
+/* ---- user-defined functions --------------------------------------------- */
+/* Bodies are raw source text and are re-parsed on each call (see the note on
+ * run_statement). Functions execute in the current shell process, so cd and
+ * variable assignments inside a body take effect for the caller, as in POSIX. */
+#define MAX_FUNCS 32
+static struct { char *name; char *body; } g_funcs[MAX_FUNCS];
+static int g_nfuncs = 0;
+
+static const char *func_lookup(const char *name) {
+    for (int i = 0; i < g_nfuncs; i++) {
+        if (strcmp(g_funcs[i].name, name) == 0) return g_funcs[i].body;
+    }
+    return NULL;
+}
+
+/* Returns 1 if defined/replaced, 0 if the table is full. */
+static int define_func(const char *name, const char *body) {
+    for (int i = 0; i < g_nfuncs; i++) {
+        if (strcmp(g_funcs[i].name, name) == 0) {
+            free(g_funcs[i].body);
+            g_funcs[i].body = xstrdup_range(body, strlen(body));
+            return 1;
+        }
+    }
+    if (g_nfuncs >= MAX_FUNCS) return 0;
+    g_funcs[g_nfuncs].name = xstrdup_range(name, strlen(name));
+    g_funcs[g_nfuncs].body = xstrdup_range(body, strlen(body));
+    g_nfuncs++;
+    return 1;
+}
+
+/* -1 when argv[0] is not a function; otherwise the body's exit status.
+ * Arguments become positional parameters for the duration of the call. */
+static int call_function(SimpleCmd *cmd) {
+    if (cmd->argc == 0) return -1;
+    const char *body = func_lookup(cmd->argv[0]);
+    if (!body) return -1;
+    char *saved[10];
+    int saved_n = g_npos;
+    for (int k = 1; k <= 9; k++) {
+        saved[k] = g_pos[k];
+        g_pos[k] = NULL;
+    }
+    g_npos = 0;
+    for (int a = 1; a < cmd->argc && g_npos < 9; a++) {
+        g_pos[++g_npos] = xstrdup_range(cmd->argv[a], strlen(cmd->argv[a]));
+    }
+    g_func_depth++;
+    g_returning = 0;
+    g_func_depth++;
+    int rc = run_statement(body);
+    if (g_returning) rc = g_return_status;   /* `return N` inside the body */
+    g_returning = 0;
+    g_func_depth--;
+    for (int k = 1; k <= 9; k++) { free(g_pos[k]); g_pos[k] = saved[k]; }
+    g_npos = saved_n;
+    return rc;
+}
+
 static int exec_simple_single(SimpleCmd *cmd) {
     expand_simple_words(cmd);
     if (cmd->argc == 0) {
@@ -977,6 +1362,9 @@ static int exec_simple_single(SimpleCmd *cmd) {
         }
         return rc;
     }
+
+    int fn = call_function(cmd);
+    if (fn >= 0) return fn;
 
     int bi = find_builtin(cmd->argv[0]);
     if (bi < 0) {
@@ -1048,6 +1436,19 @@ static int exec_pipeline(Pipeline *p) {
     return status;
 }
 
+/* `! pipeline` negation: a leading standalone "!" word on the first command
+ * of a pipeline inverts its exit status. Returns 1 if negated. */
+static int strip_negation(Pipeline *p) {
+    if (p->n == 0) return 0;
+    SimpleCmd *c = &p->v[0];
+    if (c->argc == 0 || !c->argv[0] || strcmp(c->argv[0], "!") != 0) return 0;
+    free(c->argv[0]);
+    for (int k = 1; k < c->argc; k++) c->argv[k - 1] = c->argv[k];
+    c->argc--;
+    c->argv[c->argc] = NULL;
+    return 1;
+}
+
 static int execute_line(const char *line) {
     TokenVec tv = tokenize(line);
     if (tv.n == 0) {
@@ -1062,12 +1463,244 @@ static int execute_line(const char *line) {
         int run = (op == OP_NONE || op == OP_SEMI) ||
                   (op == OP_AND && g_last_status == 0) ||
                   (op == OP_OR && g_last_status != 0);
+        if (run && g_returning) break;
         if (run) {
-            g_last_status = exec_pipeline(&seq.v[i].pipe);
+            int negated = strip_negation(&seq.v[i].pipe);
+            if (seq.v[i].pipe.n > 0 && seq.v[i].pipe.v[0].argc == 0 && negated) {
+                fprintf(stderr, "pureshell: !: expected command\n");
+                g_last_status = 2;
+            } else {
+                g_last_status = exec_pipeline(&seq.v[i].pipe);
+                if (negated) g_last_status = (g_last_status == 0) ? 1 : 0;
+            }
         }
     }
     int rc = g_last_status;
     free_seq(&seq);
+    return rc;
+}
+
+/* ---- compound statements -------------------------------------------------- */
+/* Bodies are sliced raw source text and re-parsed on each execution (see
+ * run_statement). Cost: a loop re-tokenizes its body per iteration —
+ * O(iterations x body length). Acceptable for ordinary scripts; a known cost
+ * for tight loops, not a defect. Bodies may call `exit`, which terminates the
+ * shell process (POSIX behaviour), including from inside a loop. */
+
+static int tok_kw(TokenVec *tv, int i, const char *w) {
+    return i >= 0 && i < tv->n && tv->v[i].type == T_WORD &&
+           tv->v[i].text && strcmp(tv->v[i].text, w) == 0;
+}
+
+static int tok_depth_delta(TokenVec *tv, int i) {
+    if (tok_kw(tv, i, "if") || tok_kw(tv, i, "while") || tok_kw(tv, i, "until") ||
+        tok_kw(tv, i, "for") || tok_kw(tv, i, "case") || tok_kw(tv, i, "{")) return 1;
+    if (tok_kw(tv, i, "fi") || tok_kw(tv, i, "done") || tok_kw(tv, i, "esac") ||
+        tok_kw(tv, i, "}")) return -1;
+    return 0;
+}
+
+/* Net nesting of the statement text: >0 means it needs more lines. */
+static int compound_balance(TokenVec *tv) {
+    int d = 0;
+    for (int i = 0; i < tv->n; i++) d += tok_depth_delta(tv, i);
+    return d;
+}
+
+/* Raw source between two token positions (half-open offsets, see Token). */
+static char *slice_text(const char *src, int a, int b) {
+    if (b < a) b = a;
+    return xstrdup_range(src + a, (size_t)(b - a));
+}
+
+/* Keyword at nesting depth 0 (nested if/while bodies do not match). */
+static int find_kw0(TokenVec *tv, int from, const char *w) {
+    int d = 0;
+    for (int i = from; i < tv->n; i++) {
+        if (d == 0 && tok_kw(tv, i, w)) return i;
+        d += tok_depth_delta(tv, i);
+    }
+    return -1;
+}
+
+/* Slice [after token a .. before token b) as raw text, converting unquoted
+ * newlines to ';': a newline separates commands, and bodies are re-parsed by
+ * the line-oriented executor. Quoted newlines stay literal. */
+static char *between(TokenVec *tv, const char *src, int a, int b) {
+    int from = tv->v[a].end;
+    int to = b < tv->n ? tv->v[b].start : (int)strlen(src);
+    char *out = slice_text(src, from, to);
+    char q = 0;
+    for (int i = 0; out[i]; i++) {
+        char c = out[i];
+        if (c == '\\' && out[i + 1]) { i++; continue; }
+        if (q) { if (c == q) q = 0; continue; }
+        if (c == '\'' || c == '"' || c == '`') { q = c; continue; }
+        if (c == '\n') out[i] = ';';
+    }
+    return out;
+}
+
+/* while COND; do BODY; done  (until inverts the condition) */
+static int exec_while(const char *text, TokenVec *tv, int until) {
+    int d = find_kw0(tv, 1, "do");
+    int z = find_kw0(tv, 1, "done");
+    if (d < 0 || z < 0 || z < d) {
+        fprintf(stderr, "pureshell: %s: missing do/done\n", until ? "until" : "while");
+        return 2;
+    }
+    char *cond = between(tv, text, 0, d);
+    char *body = between(tv, text, d, z);
+    int rc = 0;
+    g_loop_depth++;
+    for (;;) {
+        int cs = run_statement(cond);
+        if (until) cs = (cs == 0) ? 1 : 0;
+        if (cs != 0) break;
+        rc = run_statement(body);
+        if (g_returning) break;
+        if (g_break > 0) { g_break--; break; }
+        if (g_continue > 0) { g_continue--; continue; }
+    }
+    g_loop_depth--;
+    free(cond);
+    free(body);
+    return rc;
+}
+
+/* for NAME in W1 W2 ...; do BODY; done  (word list is expanded per item) */
+static int exec_for(const char *text, TokenVec *tv) {
+    int d = find_kw0(tv, 1, "do");
+    int z = find_kw0(tv, 1, "done");
+    if (tv->n < 2 || d < 0 || z < 0 || z < d) {
+        fprintf(stderr, "pureshell: for: expected `for NAME in WORDS; do ...; done`\n");
+        return 2;
+    }
+    char *name = xstrdup_range(tv->v[1].text, strlen(tv->v[1].text));
+    int in_i = tok_kw(tv, 2, "in") ? 2 : -1;
+    if (in_i < 0) { free(name); fprintf(stderr, "pureshell: for: missing in\n"); return 2; }
+    char *words = between(tv, text, in_i, d);   /* raw word list text */
+    char *body = between(tv, text, d, z);
+    /* Expand the list once, then iterate the fields. */
+    char *expanded = expand_word(words);
+    int rc = 0;
+    g_loop_depth++;
+    char *save = expanded, *tok;
+    for (tok = strtok_r(expanded, " \t\n", &save); tok; tok = strtok_r(NULL, " \t\n", &save)) {
+        setenv(name, tok, 1);
+        rc = run_statement(body);
+        if (g_returning) break;
+        if (g_break > 0) { g_break--; break; }
+        if (g_continue > 0) { g_continue--; continue; }
+    }
+    g_loop_depth--;
+    free(expanded);
+    free(words);
+    free(body);
+    free(name);
+    return rc;
+}
+
+/* if COND; then A; [elif ...] [else B;] fi */
+static int exec_if(const char *text, TokenVec *tv) {
+    int t = find_kw0(tv, 1, "then");
+    int fi = find_kw0(tv, 1, "fi");
+    if (t < 0 || fi < 0 || fi < t) {
+        fprintf(stderr, "pureshell: if: missing then/fi\n");
+        return 2;
+    }
+    char *cond = between(tv, text, 0, t);
+    int status = run_statement(cond);
+    free(cond);
+
+    int e = find_kw0(tv, t + 1, "else");
+    int el = find_kw0(tv, t + 1, "elif");
+    int split = (el >= 0) ? el : e;
+    char *a = between(tv, text, t, split < 0 ? fi : split);
+    int rc = 0;
+    if (status == 0) {
+        rc = run_statement(a);
+    } else if (split >= 0 && el >= 0) {
+        /* rewrite `elif COND; then BODY` as a nested `if COND; then BODY fi` */
+        char *rest = between(tv, text, split, fi);
+        StrBuf sb = {0};
+        sb_puts(&sb, "if ");
+        sb_puts(&sb, rest);
+        sb_puts(&sb, " fi");
+        char *nested = sb_finish(&sb);
+        rc = run_statement(nested);
+        free(nested);
+        free(rest);
+    } else if (split >= 0) {
+        char *b = between(tv, text, split, fi);
+        rc = run_statement(b);
+        free(b);
+    }
+    free(a);
+    return rc;
+}
+
+/* name() { BODY }  or  function name { BODY }; returns 1 if it was a definition */
+static int try_define_func(const char *text, TokenVec *tv) {
+    int ni = tok_kw(tv, 0, "function") ? 1 : 0;
+    if (ni >= tv->n) return 0;
+    Token *nm = &tv->v[ni];
+    if (nm->type != T_WORD || !nm->text) return 0;
+    char name[128];
+    size_t len = strlen(nm->text);
+    if (ni == 1) {
+        snprintf(name, sizeof(name), "%s", nm->text);
+    } else if (len > 2 && strcmp(nm->text + len - 2, "()") == 0) {
+        size_t n = len - 2;
+        if (n >= sizeof(name)) return 0;
+        memcpy(name, nm->text, n);
+        name[n] = '\0';
+    } else {
+        return 0;
+    }
+    int b = ni + 1;
+    if (!tok_kw(tv, b, "{")) return 0;
+    int e = find_kw0(tv, b + 1, "}");
+    if (e < 0) {
+        fprintf(stderr, "pureshell: %s: missing }\n", name);
+        return 1;
+    }
+    char *body = between(tv, text, b, e);
+    define_func(name, body);
+    free(body);
+    return 1;
+}
+
+/* Top-level entry for one statement: compound forms, function definitions,
+ * and (falling through) the ordinary pipeline path in execute_line(). */
+static int run_statement(const char *text) {
+    TokenVec tv = tokenize(text);
+    int rc;
+    if (tv.n == 0) { free_tokens(&tv); return g_last_status; }
+    if (tok_kw(&tv, 0, "if")) rc = exec_if(text, &tv);
+    else if (tok_kw(&tv, 0, "while")) rc = exec_while(text, &tv, 0);
+    else if (tok_kw(&tv, 0, "until")) rc = exec_while(text, &tv, 1);
+    else if (tok_kw(&tv, 0, "for")) rc = exec_for(text, &tv);
+    else if (tok_kw(&tv, 0, "case")) { unsupported("compound", "case"); rc = 2; }
+    else if (tok_kw(&tv, 0, "{")) {
+        int e = find_kw0(&tv, 1, "}");
+        if (e < 0) { fprintf(stderr, "pureshell: { : missing }\n"); rc = 2; }
+        else {
+            char *body = between(&tv, text, 0, e);
+            rc = run_statement(body);
+            free(body);
+        }
+    } else if (tok_kw(&tv, 0, "}") || tok_kw(&tv, 0, "then") || tok_kw(&tv, 0, "do") ||
+               tok_kw(&tv, 0, "fi") || tok_kw(&tv, 0, "done") || tok_kw(&tv, 0, "else")) {
+        fprintf(stderr, "pureshell: syntax error near %s\n", tv.v[0].text);
+        rc = 2;
+    } else if (try_define_func(text, &tv)) {
+        rc = 0;
+    } else {
+        rc = execute_line(text);
+    }
+    free_tokens(&tv);
+    g_last_status = rc;
     return rc;
 }
 
@@ -1147,6 +1780,28 @@ static char *read_line(void) {
 
 /* ---- main loop ------------------------------------------------------------ */
 
+/* Collect continuation lines until compound keywords balance. A newline is a
+ * statement separator, so joined lines use ';'. Interactive continuation has
+ * no PS2 prompt in v1 (the body is executed once complete). */
+static char *collect_statement(char *first) {
+    StrBuf sb = {0};
+    sb_puts(&sb, first);
+    free(first);
+    for (;;) {
+        char *buf = sb_finish(&sb);
+        TokenVec tv = tokenize(buf);
+        int bal = compound_balance(&tv);
+        free_tokens(&tv);
+        if (bal <= 0) return buf;
+        sb.buf = buf; sb.len = strlen(buf); sb.cap = sb.len + 1;
+        char *more = read_line();
+        if (!more) return sb_finish(&sb);
+        sb_puts(&sb, ";");
+        sb_puts(&sb, more);
+        free(more);
+    }
+}
+
 static void shell_loop(void) {
     signal(SIGINT, SIG_IGN);  /* Shell ignores Ctrl-C */
 
@@ -1160,14 +1815,30 @@ static void shell_loop(void) {
         }
         char *line = read_line();
         if (!line) break;
-        execute_line(line);
-        free(line);
+        char *stmt = collect_statement(line);
+        run_statement(stmt);
+        free(stmt);
+        if (g_returning) g_returning = 0;  /* stray return outside a function */
     }
 }
 
 int main(int argc, char **argv) {
-    (void)argc;
-    (void)argv;
+    /* -c CMD: run one command string, exit with its status (one-shot embed use).
+     * FILE:   run the script from that file on stdin.
+     * neither: interactive/served-from-stdin loop (PTY mode). */
+    if (argc >= 3 && strcmp(argv[1], "-c") == 0) {
+        signal(SIGINT, SIG_IGN);
+        return run_statement(argv[2]);
+    }
+    if (argc >= 2) {
+        FILE *f = fopen(argv[1], "r");
+        if (!f) {
+            fprintf(stderr, "pureshell: %s: %s\n", argv[1], strerror(errno));
+            return 127;
+        }
+        if (dup2(fileno(f), STDIN_FILENO) < 0) return 127;
+        fclose(f);
+    }
     shell_loop();
-    return EXIT_SUCCESS;
+    return g_last_status;
 }

@@ -8,6 +8,18 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
+ * Which shell executes a one-shot command.
+ *
+ * - [SYSTEM]: the platform `/system/bin/sh` (mksh). Full POSIX syntax, present on
+ *   every Android device. This is the default because it is what embedders expect.
+ * - [BUNDLED]: the Apache-2.0 shell shipped in this SDK. Small and auditable with
+ *   no GPL; supports quoting, variables, arithmetic, substitution, `;` `&&` `||`,
+ *   pipelines and redirection, but NOT job control, globbing, compound commands
+ *   (`if`/`for`/`while`) or functions. Unsupported constructs fail loudly.
+ */
+enum class ShellMode { SYSTEM, BUNDLED }
+
+/**
  * PureShell — Shell as a Capability for Android.
  *
  * Initialize once with an application context:
@@ -93,13 +105,14 @@ object PureShell {
      * This captures the complete output in memory. Use [runStreaming] for
      * potentially large output. Must be called from a background thread.
      */
-    fun run(command: String): ShellResult {
+    fun run(command: String, shellMode: ShellMode = ShellMode.SYSTEM): ShellResult {
         requireBackgroundThread("run")
         val startNs = System.nanoTime()
         val outcome = execute(
-            args = listOf("/system/bin/sh", "-c", command),
+            args = shellArgs(command, null, shellMode),
             timeoutMs = null,
-            lineCallback = null
+            lineCallback = null,
+            shellMode = shellMode
         )
         return ShellResult(
             exitCode = outcome.exitCode,
@@ -121,13 +134,18 @@ object PureShell {
      *
      * Must be called from a background thread.
      */
-    fun runStreaming(command: String, onLine: (String) -> Unit): StreamingResult {
+    fun runStreaming(
+        command: String,
+        shellMode: ShellMode = ShellMode.SYSTEM,
+        onLine: (String) -> Unit
+    ): StreamingResult {
         requireBackgroundThread("runStreaming")
         val startNs = System.nanoTime()
         val outcome = execute(
-            args = listOf("/system/bin/sh", "-c", command),
+            args = shellArgs(command, null, shellMode),
             timeoutMs = null,
-            lineCallback = onLine
+            lineCallback = onLine,
+            shellMode = shellMode
         )
         val prefix = if (outcome.stderrTruncated) STDERR_TRUNCATED_MARKER else ""
         return StreamingResult(
@@ -150,7 +168,11 @@ object PureShell {
      * descendants may escape. Per-child memory limits are not enforced.
      * Must be called from a background thread.
      */
-    fun runScript(script: String, timeoutMs: Long = 30_000): ShellResult {
+    fun runScript(
+        script: String,
+        timeoutMs: Long = 30_000,
+        shellMode: ShellMode = ShellMode.SYSTEM
+    ): ShellResult {
         requireBackgroundThread("runScript")
         require(timeoutMs > 0) { "timeoutMs must be positive" }
 
@@ -160,9 +182,10 @@ object PureShell {
         try {
             scriptFile.writeText(script, Charsets.UTF_8)
             val outcome = execute(
-                args = listOf("/system/bin/sh", scriptFile.absolutePath),
+                args = shellArgs(null, scriptFile.absolutePath, shellMode),
                 timeoutMs = timeoutMs,
-                lineCallback = null
+                lineCallback = null,
+                shellMode = shellMode
             )
             return ShellResult(
                 exitCode = outcome.exitCode,
@@ -194,17 +217,34 @@ object PureShell {
         val stderrTruncated: Boolean
     )
 
+    /** Executable + arguments for a one-shot command or script. */
+    private fun shellArgs(command: String?, scriptPath: String?, mode: ShellMode): List<String> {
+        val shell = if (mode == ShellMode.SYSTEM) {
+            "/system/bin/sh"
+        } else {
+            Bootstrap(initializedContext()).prepare().prog.absolutePath
+        }
+        return if (command != null) listOf(shell, "-c", command)
+               else listOf(shell, requireNotNull(scriptPath))
+    }
+
     private fun execute(
         args: List<String>,
         timeoutMs: Long?,
-        lineCallback: ((String) -> Unit)?
+        lineCallback: ((String) -> Unit)?,
+        shellMode: ShellMode = ShellMode.SYSTEM
     ): ProcessOutcome {
         val context = initializedContext()
         val boot = Bootstrap(context)
         val builder = ProcessBuilder(args)
         builder.directory(context.filesDir)
         val environment = builder.environment()
-        for (pair in boot.systemEnv(context.filesDir)) {
+        val envPairs = if (shellMode == ShellMode.BUNDLED) {
+            boot.childEnv(context.filesDir, boot.prepare().libDir)
+        } else {
+            boot.systemEnv(context.filesDir)
+        }
+        for (pair in envPairs) {
             val separator = pair.indexOf('=')
             if (separator > 0) {
                 environment[pair.substring(0, separator)] = pair.substring(separator + 1)
