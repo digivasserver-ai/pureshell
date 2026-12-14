@@ -315,6 +315,21 @@ if grep -qE '\b[0-9a-f]{32,}\b' "$ROOT/docs/api.md"; then
 else
   echo "OK   no literal token in docs/api.md"
 fi
+# The specific leaked sample token (prefix only — not itself a credential) must
+# not reappear in any current doc; it survives only in git history (see
+# docs/security.md residual 5).
+LEAKED_PREFIX='5d241205'
+if grep -rq "$LEAKED_PREFIX" "$ROOT/README.md" "$ROOT/docs"/*.md 2>/dev/null; then
+  echo "FAIL leaked sample token prefix reappeared in current docs"; fail=1
+else
+  echo "OK   leaked sample token absent from current docs"
+fi
+# NOTICE must exist and carry the not-yet-filed patent wording.
+if [ -f "$ROOT/NOTICE" ] && grep -qi 'in preparation' "$ROOT/NOTICE" && grep -qi 'not been' "$ROOT/NOTICE"; then
+  echo "OK   NOTICE present with in-preparation (not filed) patent wording"
+else
+  echo "FAIL NOTICE missing or patent wording drifted"; fail=1
+fi
 # Differential suite must exist (conformance/differential.py referenced by competitive.md).
 [ -f "$ROOT/conformance/differential.py" ] || { echo "FAIL conformance/differential.py missing"; fail=1; }
 # Gradle wrapper must exist and pin the version (fresh clones have no system gradle).

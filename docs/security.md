@@ -99,6 +99,7 @@ hardening = `:app:connectedDebugAndroidTest`.
 2. **Token at rest is plaintext in prefs.** Protection today is the app sandbox + release-build `run-as` denial, not encryption. Mitigation direction if needed: AndroidKeyStore-backed encryption (e.g. Jetpack Security `EncryptedSharedPreferences`) — known fix, not yet implemented.
 3. **`run-as` extraction is a debug-build risk only.** `run-as` works solely on debuggable builds; a release build (`debuggable=false`, the Gradle default) cannot be read that way. The production residual for token extraction is therefore narrower: a **rooted device** (or an attacker holding the app's signing key + adb on a debuggable install). Ship release builds to production embedders.
 4. **No TLS** — loopback only by default makes this acceptable; LAN mode sends the token in cleartext on the local network. Don't enable LAN binding on untrusted networks.
+5. **A sample token was published in git history.** An example credential appeared in `docs/api.md` from commit `c49d1c5` until its removal in `b7fdab3`; history was **not** rewritten (no-force policy). Exposure is bounded because the secret is per-run: the device secret was rotated at source on 2026-12-14 (app restart; prefs hold a fresh value, the published one absent). The gate now forbids literal hex tokens in `docs/api.md` and the leaked prefix anywhere in current docs.
 
 ## Verification evidence (2026-12-13, on-device)
 
