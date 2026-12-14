@@ -30,17 +30,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platforms;android-36
-            build-tools;36.0.0
-            ndk;29.0.14206865
-            cmdline-tools;latest
-            platform-tools
-          accept-android-sdk-licenses: true
-          cmdline-tools-version: '16.0'
+      - name: Android SDK (preinstalled on runner)
+        run: |
+          # ubuntu-latest images preinstall platform 36, build-tools 36.0.0 and
+          # NDK 29.0.14206865 (verified 2026-12-14 via diag run 49274247080).
+          # setup-android@v3/v4 both break against the current SDK repo
+          # (legacy 'tools' package gone; cmdline-tools 22 preview lacks the
+          # classic package names), so assert presence instead of downloading.
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+          echo "SDK OK: $ANDROID_HOME"
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -154,14 +154,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platforms;android-36
-            build-tools;36.0.0
-            ndk;29.0.14206865
-            cmdline-tools;latest
-          accept-android-sdk-licenses: true
+      - name: Android SDK (preinstalled on runner)
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+          echo "SDK OK: $ANDROID_HOME"
       - name: Setup GPG
         run: |
           echo "$SIGNING_SECRET_KEY_RING_FILE" | base64 -d > secring.gpg
