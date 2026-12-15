@@ -30,6 +30,48 @@ The CI `publish-maven` job decodes the keyring to `$RUNNER_TEMP/secring.gpg`
 The SDK build signs the publication **only when `signing.keyId` is present**,
 so local builds never require a keyring.
 
+## 2b. Pre-flight (before the tag push — catches the three classic failures)
+
+```bash
+gpg --list-secret-keys --keyid-format LONG   # key exists; last 8+ chars = SIGNING_KEY_ID
+gpg --export-secret-keys --armor <KEYID> > /tmp/secring.asc   # SECRET keyring, not pubring
+base64 -w0 /tmp/secring.asc | wc -c          # ≈ the CI secret's length (sanity)
+echo test | gpg --clearsign --batch --pinentry-mode loopback \
+  --passphrase "$SIGNING_PASSWORD" >/dev/null && echo SIGN_OK
+```
+
+- `SIGNING_SECRET_KEY_RING_FILE` must decode to the **secret** keyring and be
+  referenced by an **absolute path** (`$RUNNER_TEMP/secring.gpg` in CI);
+  `~/.gnupg/secring.gpg` does not expand in a Gradle property.
+- `SIGNING_KEY_ID`: the long key ID (16 hex) or full fingerprint both work
+  with the signing plugin's property lookup; the passphrase must match.
+
+## 2c. Upload route: Central Publisher API (current) vs legacy staging
+
+Sonatype's current route is the **Publisher API** on
+`https://central.sonatype.com` (Swagger: *Central Publisher API 1.0*):
+
+| Step | Call |
+|------|------|
+| Upload bundle | `POST /api/v1/publisher/upload` (multipart bundle zip) |
+| Poll status | `POST /api/v1/publisher/status` |
+| Publish | `POST /api/v1/publisher/deployment/{deploymentId}` |
+| Check live | `GET /api/v1/publisher/published` |
+
+Auth: `Authorization: Bearer <base64(USER_TOKEN:TOKEN)>` — the Central Portal
+**User Token** pair from §1, base64-encoded with the colon separator.
+
+The build currently defines a legacy OSSRH staging repo (`sonatype`,
+`s01.oss.sonatype.org/.../staging`) so the
+`publishReleasePublicationToSonatypeRepository` task exists and the bundle
+artifacts (AAR/POM/sources/javadoc + signatures) are proven by the
+`mavenLocal` publish. **Before the first real publish, verify which route
+the account uses:** new Portal namespaces publish via the Publisher API —
+either the `gradle-maven-publish` plugin's `CENTRAL_PORTAL` host, or publish
+to a local directory repo, zip the bundle, and upload/poll/publish with the
+calls above. Do not assume the legacy staging endpoint accepts a new
+namespace; confirm in Central Portal → the namespace's publishing method.
+
 ## 3. Release sequence
 
 1. Bump `version =` in `pureshell-sdk/build.gradle.kts` (single source of
@@ -39,8 +81,9 @@ so local builds never require a keyring.
 3. `bash tools/verify_measurements.sh` → must print `MEASUREMENTS VERIFIED`.
    (`bash tools/build_apk.sh` first if binaries/APK changed.)
 4. Commit, push to `main`, wait for CI green (incl. `verify-arm`).
-5. Tag and push: `git tag -a v<version> -m "PureShell v<version>" && git push origin v<version>`
-   — the tag triggers the `publish-maven` job.
+5. Tag (annotated, `-a`) and push: `git tag -a v<version> -m "PureShell v<version>" && git push origin v<version>`
+   — the tag triggers `publish-maven`, whose first step asserts the tag
+   equals the publication version in `pureshell-sdk/build.gradle.kts`.
 6. Watch the job: `gh run watch <id>` (or the Actions tab). Signing happens
    in-pipeline; the bundle uploads to Sonatype staging.
 

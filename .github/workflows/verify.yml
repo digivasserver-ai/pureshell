@@ -181,6 +181,12 @@ jobs:
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           test -d "$ANDROID_HOME/ndk/29.0.14206865"
           echo "SDK OK: $ANDROID_HOME"
+      - name: Assert tag matches publication version
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          EXPECTED=$(grep -oP 'version = "\K[^"]+' pureshell-sdk/build.gradle.kts | head -1)
+          [ "v$EXPECTED" = "$TAG" ] || { echo "FAIL tag $TAG != publication version v$EXPECTED"; exit 1; }
+          echo "OK tag $TAG == publication version v$EXPECTED"
       - name: Setup GPG
         run: |
           echo "$SIGNING_SECRET_KEY_RING_FILE" | base64 -d > "$RUNNER_TEMP/secring.gpg"
