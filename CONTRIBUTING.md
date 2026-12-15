@@ -116,11 +116,11 @@ Every PR must pass:
 ## Release Process
 
 1. Update `CHANGELOG.md` with release notes
-2. Bump version in `app/build.gradle.kts` and `pureshell-sdk/build.gradle.kts`
+2. Bump version in `app/build.gradle.kts` and `pureshell-sdk/build.gradle.kts`; update the coordinate in `README.md`/`docs/` and the supported-version table in `SECURITY.md`; run `bash tools/verify_measurements.sh` (gate must be green)
 3. Create annotated tag: `git tag -a v1.x.y -m "PureShell v1.x.y"`
 4. Push tag: `git push origin v1.x.y`
 5. GitHub Actions builds release artifacts
-5. Draft GitHub Release with artifacts and notes
+6. Draft GitHub Release with artifacts and notes
 
 ## Questions?
 

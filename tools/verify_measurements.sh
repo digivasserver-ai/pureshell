@@ -369,5 +369,19 @@ else
   echo "FAIL gradlew missing or wrapper not pinned to 9.8.0"; fail=1
 fi
 
+# Version currency — single source of truth is the SDK publication version.
+# SECURITY.md must call that major.minor current, and every hosted-APK
+# filename in README must name exactly that version (no rc4 leftovers).
+EXPECTED_VERSION=$(grep -oP 'version = "\K[^"]+' "$ROOT/pureshell-sdk/build.gradle.kts" | head -1)
+VERSION_MM=$(printf '%s' "$EXPECTED_VERSION" | grep -oP '^[0-9]+\.[0-9]+')
+if grep -q "${VERSION_MM}.x (current)" "$ROOT/SECURITY.md"; then
+  echo "OK   SECURITY.md supported version = $VERSION_MM.x (current)"
+else
+  echo "FAIL SECURITY.md does not state $VERSION_MM.x (current)"; fail=1
+fi
+for apkver in $(grep -oP 'pureshell-v\K[A-Za-z0-9.\-]+\.apk' "$ROOT/README.md" | sort -u); do
+  check "README hosted APK version" "$apkver" "${EXPECTED_VERSION}.apk"
+done
+
 [ "$fail" -eq 0 ] && echo "MEASUREMENTS VERIFIED" || echo "MEASUREMENT DRIFT DETECTED"
 exit "$fail"

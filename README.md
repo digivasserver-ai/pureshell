@@ -82,11 +82,11 @@ println("Output: ${result.stdout}")
 
 Download the latest release APK:
 
-- **Release**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (830 KB) — signed with the project debug keystore (`CN=PureShell Debug`); re-sign with your own key for distribution
+- **Release**: [pureshell-v1.3.0-rc1.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.3.0-rc1.apk) (859 KB) — signed with the project debug keystore (`CN=PureShell Debug`); for distribution re-sign with your own key — a debug-signed APK cannot be updated in place to a differently-signed one
 - **Debug**: [Releases page](https://github.com/digivasserver-ai/pureshell/releases)
 
 ```bash
-adb install -r pureshell-v1.2.0-rc4.apk
+adb install -r pureshell-v1.3.0-rc1.apk
 ```
 
 ---
@@ -235,7 +235,7 @@ All claims are verifiable in the current checkout:
 <summary><b>🔍 Click to expand verification commands</b></summary>
 
 ```bash
-# Verify shell.c source
+# Verify shell.c source (native sources live in app/src/main/c; built artifacts in the SDK)
 wc -l -c app/src/main/c/shell.c
 # 2197 lines / 77,384 bytes
 
@@ -283,7 +283,6 @@ python3 conformance/run.py /path/to/shell
 | [Architecture](docs/architecture.md) | PTY/JNI, shell modes, API |
 | [API Reference](docs/api.md) | Full endpoint docs |
 | [Compliance](docs/compliance.md) | License, GPL-free proof, provenance |
-| [Security](docs/security.md) | Threat model, controls, residuals |
 | [Brand](docs/brand.md) | Vision, use cases, roadmap |
 | [Competitive](docs/competitive.md) | vs Termux, aShellYou, custom JNI |
 | [Why PureShell](docs/why-pureshell.md) | One-pager for evaluation |

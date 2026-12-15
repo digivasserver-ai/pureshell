@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.2.x (current) | ✅ |
+| 1.3.x (current) | ✅ |
+| 1.2.x | ✅ |
 | < 1.2.0 | ❌ |
 
 ## Reporting a Vulnerability
@@ -36,9 +37,9 @@ PureShell's security architecture is documented in [docs/security.md](docs/secur
 | **Transport** | Abstract Unix domain socket (`@pureshell.sock`) preferred; TCP loopback (`127.0.0.1:8795`) opt-in |
 | **Authentication** | 256-bit Bearer token (32 bytes `SecureRandom`), constant-time comparison |
 | **Token Storage** | App-private `SharedPreferences`; release build blocks `run-as` |
-| **Authorization** | Per-request header (`Authorization: Bearer <token>`) or query param (discouraged) |
+| **Authorization** | Per-request header only (`Authorization: Bearer <token>`); query-string auth is removed |
 | **Rate Limiting** | 5 requests / 10 seconds per UID (UDS) or global (TCP) |
-| **Token Lifetime** | No automatic rotation; user rotates via Settings |
+| **Token Lifetime** | Per-run: generated fresh (32 bytes) on every server start, previous run's secret invalidated on stop |
 | **Network Exposure** | Loopback-only by default; LAN binding opt-in |
 
 ### Verified Controls
@@ -55,7 +56,7 @@ PureShell's security architecture is documented in [docs/security.md](docs/secur
 
 1. **Loopback TCP shared across apps** — token is only barrier; use UDS for production
 2. **Token at rest unencrypted** — relies on app sandbox + release `run-as` denial
-3. **No automatic token rotation** — user must rotate manually
+3. **Per-run rotation only** — the secret rotates on server restart, not on a schedule while running
 4. **No TLS** — loopback-only default makes acceptable; LAN mode sends cleartext
 5. **Abstract UDS SELinux dependence** — cross-UID isolation is platform policy, not guaranteed across all builds
 
@@ -64,7 +65,7 @@ PureShell's security architecture is documented in [docs/security.md](docs/secur
 This policy covers:
 - PureShell SDK (`pureshell-sdk/`)
 - PureShell App (`app/`)
-- Embedded HTTP API server (`deepsync/ApiServer.kt`)
+- Demo-app HTTP API server (`app/…/deepsync/ApiServer.kt` — demo surface, not part of the SDK)
 - Native PTY/JNI bridge (`ptyjni.c`)
 
 Out of scope:
