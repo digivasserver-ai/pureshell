@@ -70,12 +70,16 @@ publishing {
     }
     repositories {
         mavenLocal()
-        // Named "sonatype" so publishReleasePublicationToSonatypeRepository exists
-        // (CI's publish-maven job). Legacy OSSRH staging endpoint; credentials come
-        // from project properties or env, never from version control.
+        // Named "sonatype" so publishReleasePublicationToSonatypeRepository
+        // exists (CI's publish-maven job). OSSRH itself is EOL (2025-06-30) —
+        // this is Sonatype's OSSRH Staging API compatibility endpoint, which
+        // accepts the classic Nexus-style maven-publish deploy and translates
+        // it to the Central Portal Publisher API. Credentials are the Portal
+        // User Token pair (OSSRH_USERNAME/OSSRH_PASSWORD env hold those values;
+        // old OSSRH tokens return 401). Never from version control.
         maven {
             name = "sonatype"
-            url = uri("https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/")
+            url = uri("https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/")
             credentials {
                 username = (findProperty("mavenCentralUsername") ?: System.getenv("OSSRH_USERNAME"))?.toString()
                 password = (findProperty("mavenCentralPassword") ?: System.getenv("OSSRH_PASSWORD"))?.toString()

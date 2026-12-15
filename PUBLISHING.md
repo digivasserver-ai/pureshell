@@ -46,31 +46,36 @@ echo test | gpg --clearsign --batch --pinentry-mode loopback \
 - `SIGNING_KEY_ID`: the long key ID (16 hex) or full fingerprint both work
   with the signing plugin's property lookup; the passphrase must match.
 
-## 2c. Upload route: Central Publisher API (current) vs legacy staging
+## 2c. Upload route: OSSRH is dead — compatibility endpoint (wired) or Portal-native
 
-Sonatype's current route is the **Publisher API** on
-`https://central.sonatype.com` (Swagger: *Central Publisher API 1.0*):
+**OSSRH reached end-of-life on 2025-06-30.** The old `s01.oss.sonatype.org`
+staging endpoint no longer exists; pointing `maven-publish` at it fails.
+Two current routes:
 
-| Step | Call |
-|------|------|
-| Upload bundle | `POST /api/v1/publisher/upload` (multipart bundle zip) |
-| Poll status | `POST /api/v1/publisher/status` |
-| Publish | `POST /api/v1/publisher/deployment/{deploymentId}` |
-| Check live | `GET /api/v1/publisher/published` |
+| Route | How |
+|-------|-----|
+| **A. OSSRH Staging API compatibility (wired in this build)** | `pureshell-sdk`'s `sonatype` repo already points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. Sonatype translates the classic Nexus deploy to the Portal Publisher API. Credentials = **Portal User Token** username/password (the `OSSRH_*` CI secrets hold Portal token values; old OSSRH tokens return 401). Lowest change: existing `maven-publish` + `signing` setup, just the URL. |
+| **B. Portal-native plugin** | `com.vanniktech.maven.publish` with `SonatypeHost.CENTRAL_PORTAL` (or a bundle script: zip artifacts → `POST /api/v1/publisher/upload` → poll `POST /status` → `POST /deployment/{id}`; auth `Bearer base64(USER_TOKEN:TOKEN)`). Cleaner long-term; more change. |
 
-Auth: `Authorization: Bearer <base64(USER_TOKEN:TOKEN)>` — the Central Portal
-**User Token** pair from §1, base64-encoded with the colon separator.
+Route A is the default wired here. **Route A needs the manual handoff**
+after the Gradle deploy, or the deployment never appears in the Portal:
 
-The build currently defines a legacy OSSRH staging repo (`sonatype`,
-`s01.oss.sonatype.org/.../staging`) so the
-`publishReleasePublicationToSonatypeRepository` task exists and the bundle
-artifacts (AAR/POM/sources/javadoc + signatures) are proven by the
-`mavenLocal` publish. **Before the first real publish, verify which route
-the account uses:** new Portal namespaces publish via the Publisher API —
-either the `gradle-maven-publish` plugin's `CENTRAL_PORTAL` host, or publish
-to a local directory repo, zip the bundle, and upload/poll/publish with the
-calls above. Do not assume the legacy staging endpoint accepts a new
-namespace; confirm in Central Portal → the namespace's publishing method.
+```bash
+curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST \
+  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
+```
+
+(CI's `publish-maven` job runs exactly this after the publish step.
+`USER_MANAGED` stops at VALIDATED for a manual Publish click in the Portal;
+drop the parameter/`AUTOMATIC` to publish immediately after validation.)
+The automated alternative is the `io.github.gradle-nexus.publish-plugin`
+(`nexusPublishing { packageGroup.set("com.digivas.pureshell") ... }` +
+`closeAndReleaseSonatypeStagingRepository`) — larger change, adopted only if
+the hand-rolled handoff proves flaky. Before the first publish, confirm in
+Central Portal that the `com.digivas.pureshell` namespace exists/verified and
+a User Token has been generated — if the namespace was auto-migrated, Route A
+with the new token works; the signing key requirement is unchanged (GPG
+`.asc` for AAR/POM/sources/javadoc) under either route.
 
 ## 3. Release sequence
 
