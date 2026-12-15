@@ -121,6 +121,7 @@ Every PR must pass:
 4. Push tag: `git push origin v1.x.y`
 5. GitHub Actions builds release artifacts
 6. Draft GitHub Release with artifacts and notes
+7. For Maven Central, follow [PUBLISHING.md](PUBLISHING.md) (secrets + tag flow + post-publish verification)
 
 ## Questions?
 
