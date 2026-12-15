@@ -107,7 +107,11 @@ jobs:
     # is x86_64-only and cannot exec on arm64 (daemon startup Syntax error,
     # run 49608276343) — and it doesn't need to. The x86 leg builds the APK
     # and runs the full measurement gate incl. native inventory on the same
-    # commit; this leg's unique value is executing the bundled shell.
+    # commit; this leg's unique value is executing shell logic natively.
+    # NOTE: the committed Android ELF itself CANNOT exec on Ubuntu — its
+    # interpreter is /system/bin/linker64 (ENOENT, run 49609446065) — so this
+    # leg compiles shell.c with the host compiler and tests that build.
+    # The Android binary is verified where it can run: lab aarch64 + device.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -118,10 +122,12 @@ jobs:
           chmod +x tools/*.sh
           chmod +x conformance/*.py
           chmod +x conformance/*.sh
-      - name: Run conformance against bundled shell (native arm64)
-        run: python3 conformance/run.py pureshell-sdk/src/main/assets/bin/arm64-v8a/sh
-      - name: Run differential vs dash (bundled shell)
-        run: python3 conformance/differential.py
+      - name: Build host shell from source (glibc arm64)
+        run: cc -O2 -o "$RUNNER_TEMP/sh-linux" app/src/main/c/shell.c
+      - name: Run conformance against host-built shell (native arm64)
+        run: python3 conformance/run.py "$RUNNER_TEMP/sh-linux"
+      - name: Run differential vs dash (host-built shell)
+        run: PS_SHELL="$RUNNER_TEMP/sh-linux" python3 conformance/differential.py
 
   pages-deploy:
     needs: verify
