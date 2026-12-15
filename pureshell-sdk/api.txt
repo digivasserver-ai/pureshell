@@ -24,3 +24,21 @@ public fun PureShell.InteractiveSession.write(String)
 public fun PureShell.InteractiveSession.resize(Int, Int)
 public fun PureShell.InteractiveSession.close()
 public fun PureShell.InteractiveSession.isRunning(): Boolean
+public class TerminalEmulator
+public fun TerminalEmulator.feed(ByteArray, Int)
+public fun TerminalEmulator.reset()
+public fun TerminalEmulator.rowText(Int): String
+public fun TerminalEmulator.cellAt(Int, Int): TerminalEmulator.Cell
+public fun TerminalEmulator.scrollbackLines(): List<String>
+public object KeyEncoder
+public fun KeyEncoder.encodeCtrlLetter(Char): String?
+public fun KeyEncoder.encode(Int, KeyEvent): String?
+public class ShellSession
+public fun ShellSession.start(Int, Int, String?)
+public fun ShellSession.input(ByteArray)
+public fun ShellSession.input(String)
+public fun ShellSession.resize(Int, Int)
+public fun ShellSession.stop()
+public val ShellSession.isRunning: Boolean
+public val ShellSession.emu: TerminalEmulator
+public val ShellSession.spawnRc: Int

@@ -3,6 +3,7 @@ package dev.lab.pureshell
 import android.content.Context
 import android.os.Build
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * First-launch setup: unpack the bundled shell binary into the app's data
@@ -17,7 +18,17 @@ internal class Bootstrap(private val ctx: Context) {
 
     val linker: String = "/system/bin/linker64"
 
-    /** Extract the shell binary once. Guarded by a stamp file. */
+    /**
+     * Extract the shell binary when the packaged asset differs from the one on
+     * disk.
+     *
+     * The stamp records a fingerprint of the ASSET, not merely "this was
+     * extracted once". An earlier version wrote a bare marker, so reinstalling
+     * an updated APK kept the previous `sh` on disk forever (`stamp.exists()
+     * && prog.exists()` stayed true across every update). The app then ran a
+     * stale shell behind a current package - observed on device 2026-12-13:
+     * APK asset 32,136 bytes, extracted binary still 11,144 bytes.
+     */
     fun prepare(): Paths {
         val root = File(ctx.filesDir, "root")
         val binDir = File(root, "bin").apply { mkdirs() }
@@ -25,25 +36,55 @@ internal class Bootstrap(private val ctx: Context) {
         val prog = File(binDir, "sh")
         val stamp = File(root, ".extracted")
 
-        if (!stamp.exists() || !prog.exists()) {
-            // ABI-aware asset: x86_64 emulators get bin/x86_64/sh; ARM64
-            // devices keep the historical bin/sh. Fall back to bin/sh if the
-            // ABI-specific asset is absent from this build.
-            val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
-            val abiAsset = when (primaryAbi) {
-                "x86_64" -> "bin/x86_64/sh"
-                "x86" -> "bin/x86/sh"
-                "armeabi-v7a" -> "bin/armeabi-v7a/sh"
-                else -> null
-            }
-            val asset = if (abiAsset != null) {
-                try { ctx.assets.open(abiAsset).close(); abiAsset }
-                catch (_: Exception) { "bin/sh" }
-            } else "bin/sh"
+        val asset = selectAsset()
+        val wanted = assetFingerprint(asset)
+        val current = if (stamp.exists()) {
+            try { stamp.readText().trim() } catch (_: Exception) { "" }
+        } else ""
+
+        if (!prog.exists() || current != wanted) {
             extract(asset, prog)
+            // A partial write only costs one extra extraction on next launch.
+            stamp.writeText(wanted)
         }
         prog.setExecutable(true, false)
         return Paths(binDir, libDir, prog, File(binDir, "sh"))
+    }
+
+    /**
+     * ABI-aware asset: x86_64 emulators get bin/x86_64/sh; ARM64
+     * devices use the historical bin/sh. Fall back to bin/sh if the
+     * ABI-specific asset is absent from this build.
+     */
+    private fun selectAsset(): String {
+        val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+        val abiAsset = when (primaryAbi) {
+            "x86_64" -> "bin/x86_64/sh"
+            "x86" -> "bin/x86/sh"
+            "armeabi-v7a" -> "bin/armeabi-v7a/sh"
+            else -> null
+        }
+        return if (abiAsset != null) {
+            try { ctx.assets.open(abiAsset).close(); abiAsset }
+            catch (_: Exception) { "bin/sh" }
+        } else "bin/sh"
+    }
+
+    /** SHA-256 + byte count of the packaged asset. */
+    private fun assetFingerprint(asset: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        var size = 0L
+        ctx.assets.open(asset).use { input ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+                size += n
+            }
+        }
+        val hex = md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return "$hex:$size"
     }
 
     private fun extract(asset: String, dest: File) {

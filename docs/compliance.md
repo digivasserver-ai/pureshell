@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` (arm64-v8a) | 46,776 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` (arm64-v8a) | 53,688 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `lib/arm64-v8a/libptyjni.so` | 12,208 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
@@ -53,7 +53,7 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 30456 | `assets/bin/x86/sh` |
 | 33896 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 77,384 bytes / 2197 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 46,776 bytes, entry 0x2810). Source and binary measurements are different files' numbers and are not expected to move together.
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 77,384 bytes / 2197 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 53,688 bytes, entry 0x2810). Source and binary measurements are different files' numbers and are not expected to move together.
 
 ### ELF Header
 ```

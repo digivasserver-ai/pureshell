@@ -10,12 +10,15 @@ import java.util.concurrent.TimeUnit
 /**
  * Which shell executes a one-shot command.
  *
- * - [SYSTEM]: the platform `/system/bin/sh` (mksh). Full POSIX syntax, present on
- *   every Android device. This is the default because it is what embedders expect.
  * - [BUNDLED]: the Apache-2.0 shell shipped in this SDK. Small and auditable with
  *   no GPL; supports quoting, variables, arithmetic, substitution, `;` `&&` `||`,
- *   pipelines and redirection, but NOT job control, globbing, compound commands
- *   (`if`/`for`/`while`) or functions. Unsupported constructs fail loudly.
+ *   pipelines and redirection, parameter expansion, compound commands
+ *   (`if`/`for`/`while`/`case`), functions, heredoc and `trap ... EXIT`
+ *   (differential vs dash: 24/24, arm64-v8a). NOT job control, trap signals
+ *   other than EXIT, or a `read` builtin. Unsupported constructs fail loudly.
+ *   This is the default: an embedding app gets the Apache-2.0 shell out of the box.
+ * - [SYSTEM]: the platform `/system/bin/sh` (mksh). Full POSIX syntax, present on
+ *   every Android device. Opt in when a script needs full POSIX (job control etc.).
  */
 enum class ShellMode { SYSTEM, BUNDLED }
 
@@ -105,7 +108,7 @@ object PureShell {
      * This captures the complete output in memory. Use [runStreaming] for
      * potentially large output. Must be called from a background thread.
      */
-    fun run(command: String, shellMode: ShellMode = ShellMode.SYSTEM): ShellResult {
+    fun run(command: String, shellMode: ShellMode = ShellMode.BUNDLED): ShellResult {
         requireBackgroundThread("run")
         val startNs = System.nanoTime()
         val outcome = execute(
@@ -136,7 +139,7 @@ object PureShell {
      */
     fun runStreaming(
         command: String,
-        shellMode: ShellMode = ShellMode.SYSTEM,
+        shellMode: ShellMode = ShellMode.BUNDLED,
         onLine: (String) -> Unit
     ): StreamingResult {
         requireBackgroundThread("runStreaming")
@@ -157,7 +160,7 @@ object PureShell {
     }
 
     /**
-     * Runs [script] with `/system/bin/sh` and the supplied timeout.
+     * Runs [script] with the selected shell ([ShellMode.BUNDLED] by default) and the supplied timeout.
      *
      * On timeout, returns [EXIT_TIMEOUT] and appends the marker
      * `[pureshell: timed out after <timeoutMs>ms; exit 124]` to stderr.
@@ -171,7 +174,7 @@ object PureShell {
     fun runScript(
         script: String,
         timeoutMs: Long = 30_000,
-        shellMode: ShellMode = ShellMode.SYSTEM
+        shellMode: ShellMode = ShellMode.BUNDLED
     ): ShellResult {
         requireBackgroundThread("runScript")
         require(timeoutMs > 0) { "timeoutMs must be positive" }
@@ -232,7 +235,7 @@ object PureShell {
         args: List<String>,
         timeoutMs: Long?,
         lineCallback: ((String) -> Unit)?,
-        shellMode: ShellMode = ShellMode.SYSTEM
+        shellMode: ShellMode = ShellMode.BUNDLED
     ): ProcessOutcome {
         val context = initializedContext()
         val boot = Bootstrap(context)

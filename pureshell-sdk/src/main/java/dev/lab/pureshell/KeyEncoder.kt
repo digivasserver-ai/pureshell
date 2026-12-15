@@ -12,7 +12,7 @@ import android.view.KeyEvent
  * Getting this wrong is the classic "terminal feels broken" symptom: arrows that move
  * nothing, Ctrl-C that does not interrupt, Backspace that deletes forward.
  */
-internal object KeyEncoder {
+object KeyEncoder {
 
     /** Ctrl+letter -> control byte, shared by the hardware path and the soft-keyboard Ctrl latch. 'A'..'Z' -> 0x01..0x1A, else null. */
     fun encodeCtrlLetter(c: Char): String? {

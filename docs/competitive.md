@@ -29,7 +29,7 @@ title: Competitive Positioning — PureShell
 |-----------|---------------|------------|-----------|------------|
 | **License** | Apache-2.0 | GPLv3 (copyleft) | Proprietary | Your problem |
 | **Embeddable** | ✅ AAR + API | ❌ Requires Termux app | ✅ SDK but paid | ✅ DIY |
-| **HTTP API** | ✅ Local REST | ✅ Local socket | ❌ | Manual |
+| **Embeddable API** | ✅ In-process SDK facade (+ demo-app loopback HTTP, not in SDK) | ✅ Local socket via Termux app | ❌ | Manual |
 | **No root** | ✅ | ✅ | ✅ | ✅ (if careful) |
 | **No proot** | ✅ | ❌ (proot for Linux) | ✅ | ✅ |
 | **PTY/JNI** | ✅ Real PTY | ✅ Via Termux | ✅ | Manual |
@@ -88,7 +88,7 @@ No competitor publishes their conformance gaps.
 |---------|------|---------------|
 | **MDM/EMM Vendors** | Script push is rigid; remote debug needs ADB | Push scripts, not configs. Diagnose via API. |
 | **Enterprise App Builders** | Need shell for automation; legal blocks GPL | Apache-2.0. Embed in 5 min. |
-| **Automation Platforms** | "If this then that" limited to app intents | Full shell power via HTTP API |
+| **Automation Platforms** | "If this then that" limited to app intents | Full shell power in-process via the SDK |
 | **IoT/Edge Gateway Makers** | Need local scripting on device | `mosquitto_pub`, `curl`, `sqlite3` in-app |
 | **Dev Tool Makers** | Want pocket IDE with real shell | PTY + API = real terminal, not REPL |
 | **AI Agent Platforms** | LLMs can only suggest, not execute | Local API = AI becomes operator |
@@ -121,7 +121,7 @@ No competitor publishes their conformance gaps.
 │  Apache-2.0          →  Legal green light for enterprise        │
 │  Evidence-gated CI   →  Trust without audit burden              │
 │  Patent grant (Apache) →  Defensive IP, not offensive           │
-│  Local HTTP API      →  Language-agnostic, AI-ready             │
+│  Embeddable SDK      →  In-process, language-agnostic pattern     │
 │  Verifiable artifacts →  Every claim checkable in 30 seconds    │
 │  Honest conformance  →  No surprise gaps in production          │
 └─────────────────────────────────────────────────────────────────┘

@@ -5,7 +5,7 @@ title: Why PureShell — One-Pager
 
 # Why PureShell?
 
-**One sentence:** PureShell is **SQLite for shell** — a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell with a local HTTP API. No root. No GPL. Just `implementation 'com.digivas.pureshell'`.
+**One sentence:** PureShell is **SQLite for shell** — a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell in-process. No root. No GPL. Just `implementation 'com.digivas.pureshell'`.
 
 ---
 
@@ -25,7 +25,7 @@ title: Why PureShell — One-Pager
 ## The Solution
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin
@@ -54,7 +54,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 | **Apache-2.0** | Legal approves. No copyleft. Commercial embed = green light. |
 | **No root / no proot** | Runs in app sandbox. Stock Android. Play Store safe. |
 | **Real PTY/JNI** | Not a REPL. Real fork/exec/waitpid. Real pipes. Real signals. |
-| **Local HTTP API** | Kotlin, Java, Flutter, React Native, WebView — all call the same API. |
+| **In-process SDK** | The frozen `PureShell` facade (run/runStreaming/runScript/openSession) plus the emulator-backed `ShellSession`. The loopback HTTP API in the demo app is a demo surface, not part of the SDK. |
 | **Dual shell mode** | Bundled (2197-line Apache shell) OR system `/system/bin/sh` (mksh, POSIX). |
 | **Evidence-gated CI** | Every measurement claim has a `wc -l -c` / `readelf -h` / `unzip -l` command. Docs drift = build fail. |
 | **Patent grant (Apache §3)** | Perpetual, worldwide, royalty-free patent license for users. Defensive pool. |
@@ -67,7 +67,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 | Artifact | Size | Command |
 |----------|------|---------|
 | `shell.c` (source) | 2197 lines / 77,384 bytes | `wc -l -c app/src/main/c/shell.c` |
-| `assets/bin/sh` (binary, SDK committed) | 46,776 bytes | `wc -c pureshell-sdk/src/main/assets/bin/sh` |
+| `assets/bin/sh` (binary, SDK committed) | 53,688 bytes | `wc -c pureshell-sdk/src/main/assets/bin/sh` |
 | ELF header | ELF64 AArch64 PIE, entry 0x2810 | `readelf -h pureshell-sdk/src/main/assets/bin/sh` |
 | APK native binaries | 9 artifacts (4 ABI × libptyjni.so + 5 sh) | `unzip -l app-debug.apk \| grep -E '\.so$|bin/sh'` |
 | GPL scan | 0 matches | `unzip -l app-debug.apk \| grep -ci gpl` |
@@ -92,7 +92,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 ## The Moat
 
 ```
-Apache-2.0 + Evidence-Gated CI + Patent Grant + Local HTTP API
+Apache-2.0 + Evidence-Gated CI + Patent Grant + Embeddable SDK
         = Legal Safe + Trustworthy + Defensible + AI-Ready
 ```
 

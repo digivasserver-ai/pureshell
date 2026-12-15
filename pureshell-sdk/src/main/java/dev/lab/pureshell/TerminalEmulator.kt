@@ -11,7 +11,7 @@ package dev.lab.pureshell
  * mouse reporting, Sixel/kitty graphics, DECSCUSR cursor shapes. Those are logged as
  * unknown rather than mis-parsed, because a mis-parse corrupts the screen silently.
  */
-internal class TerminalEmulator(val cols: Int, val rows: Int) {
+class TerminalEmulator(val cols: Int, val rows: Int) {
 
     /** One screen cell. 0 = default. */
     data class Cell(val ch: Char = ' ', val fg: Int = 0, val bg: Int = 0, val attr: Int = 0)

@@ -6,11 +6,11 @@
 # ships clang targeting aarch64-linux-android, i.e. the SAME bionic ABI an APK targets.
 # A .so built with it loads normally from an APK's jniLibs.
 #
-# Output: app/src/main/prebuilt/arm64-v8a/libptyjni.so
+# Output: pureshell-sdk/src/main/prebuilt/arm64-v8a/libptyjni.so
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
-OUT="$ROOT/app/src/main/prebuilt/arm64-v8a"
+OUT="$ROOT/pureshell-sdk/src/main/prebuilt/arm64-v8a"
 mkdir -p "$OUT"
 export ANDROID_HOME="${ANDROID_HOME:-/root/android-sdk}"
 # NDK clang (portable lab + CI): same pattern as build_abi_variants.sh.

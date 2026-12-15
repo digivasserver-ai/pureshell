@@ -2,6 +2,7 @@ plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
     id("maven-publish")
+    id("signing")
 }
 
 android {
@@ -43,13 +44,24 @@ val sourceJar = tasks.register<Jar>("sourceJar") {
     from("src/main/java", "src/main/kotlin")
 }
 
-// Maven publication: com.digivas.pureshell:pureshell:1.2.0-rc4
+// Placeholder javadoc jar: Central staging requires a javadoc artifact.
+// Kotlin sources produce no javadoc, so this packs the java sources dir as-is;
+// replace with a Dokka jar at GA (also needs GPG + Sonatype, below).
+val javadocJar = tasks.register<Jar>("javadocJar") {
+    archiveClassifier.set("javadoc")
+    from("src/main/java")
+}
+
+// Maven publication: com.digivas.pureshell:pureshell:1.3.0-rc1
 // Publish locally:  ./gradlew :pureshell-sdk:publishReleasePublicationToMavenLocal
-// Version decision: coordinates stay at 1.2.0-rc4 (matches existing git tag)
-// for the mavenLocal proof; the GA version (1.3.0 candidate — SDK surface is
-// new since 1.2.0) is decided at release time, before any Central upload.
-// At GA, Central also requires a javadoc jar (Dokka) + GPG signing + Sonatype
-// repo — add those then; mavenLocal needs neither.
+// Publish to Central staging (CI, on v* tags):
+//   :pureshell-sdk:publishReleasePublicationToSonatypeRepository
+//   needs -Psigning.keyId/-Psigning.password/-Psigning.secretKeyRingFile=<abs path>
+//   and OSSRH_USERNAME/OSSRH_PASSWORD (or -PmavenCentralUsername/-PmavenCentralPassword).
+// Version decision (2026-12-15): the public surface widened deliberately —
+// TerminalEmulator/KeyEncoder/ShellSession promoted from internal to public
+// (see api.txt), so the coordinate moves 1.2.0-rc4 -> 1.3.0-rc1 (minor bump:
+// additive API, no breaking change to the frozen PureShell facade).
 publishing {
     publications {
         // Deferred to afterEvaluate below: bundleReleaseAar is registered by AGP
@@ -58,8 +70,25 @@ publishing {
     }
     repositories {
         mavenLocal()
+        // Named "sonatype" so publishReleasePublicationToSonatypeRepository exists
+        // (CI's publish-maven job). Legacy OSSRH staging endpoint; credentials come
+        // from project properties or env, never from version control.
+        maven {
+            name = "sonatype"
+            url = uri("https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/")
+            credentials {
+                username = (findProperty("mavenCentralUsername") ?: System.getenv("OSSRH_USERNAME"))?.toString()
+                password = (findProperty("mavenCentralPassword") ?: System.getenv("OSSRH_PASSWORD"))?.toString()
+            }
+        }
     }
 }
+
+// Signing is property-driven: the signing plugin reads -Psigning.keyId,
+// -Psigning.password and -Psigning.secretKeyRingFile (absolute path) from the
+// project properties automatically. The sign() call below is conditional on
+// signing.keyId being present, so local/mavenLocal builds stay unsigned and
+// never require a keyring.
 
 afterEvaluate {
     publishing {
@@ -67,12 +96,13 @@ afterEvaluate {
             create<MavenPublication>("release") {
             groupId = "com.digivas.pureshell"
             artifactId = "pureshell"
-            version = "1.2.0-rc4"
+            version = "1.3.0-rc1"
             artifact(tasks.named("bundleReleaseAar"))
             artifact(sourceJar) { classifier = "sources" }
+            artifact(javadocJar) { classifier = "javadoc" }
             pom {
                 name.set("PureShell")
-                description.set("Shell as a Capability for Android — Apache-2.0 embeddable SDK with PTY/JNI, local HTTP API, dual shell modes. No root, no proot, no GPL.")
+                description.set("Shell as a Capability for Android — Apache-2.0 embeddable SDK with PTY/JNI, terminal session/emulator, dual shell modes. No root, no proot, no GPL.")
                 url.set("https://github.com/digivasserver-ai/pureshell")
                 licenses {
                     license {
@@ -96,7 +126,10 @@ afterEvaluate {
             }
         }
     }
-}
+    }
+    if (findProperty("signing.keyId") != null) {
+        signing { sign(publishing.publications["release"]) }
+    }
 }
 
 dependencies {

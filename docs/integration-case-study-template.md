@@ -23,7 +23,7 @@ per integration. "What broke" is the valuable section — file issues from it.
 ### 3. Integration steps (actual)
 ```kotlin
 // gradle
-implementation("com.digivas.pureshell:pureshell:1.2.0-rc4")  // + mavenCentral()/mavenLocal()
+implementation("com.digivas.pureshell:pureshell:1.3.0-rc1")  // + mavenCentral()/mavenLocal()
 
 // code
 PureShell.init(context)
@@ -59,7 +59,7 @@ val result = PureShell.run("diagnostic-command", ShellMode.BUNDLED)
 - **App**: `sample/` (`dev.lab.pureshell.sample`, the SDK's own sample app)
 - **Device/ABI**: SM-S721B (r12s), Android 17, arm64-v8a — verified running on-device
 - **Integration owner**: Digivas Connect (SDK author — self-integration, labeled as such)
-- **Date / SDK version**: 2026-12-14, `com.digivas.pureshell:pureshell:1.2.0-rc4` from mavenLocal
+- **Date / SDK version**: 2026-12-14, `com.digivas.pureshell:pureshell:1.3.0-rc1` from mavenLocal
 
 ### 2. Why PureShell
 - **Problem**: prove the published AAR is consumable by a stranger's build, not just
@@ -71,9 +71,9 @@ val result = PureShell.run("diagnostic-command", ShellMode.BUNDLED)
 - Published SDK to mavenLocal (`publishReleasePublicationToMavenLocal`): AAR + sources
   jar + complete POM (licenses/developers/scm verified in the generated POM).
 - Switched `sample/build.gradle.kts` from `project(":pureshell-sdk")` to
-  `implementation("com.digivas.pureshell:pureshell:1.2.0-rc4")` + `mavenLocal()` in settings.
+  `implementation("com.digivas.pureshell:pureshell:1.3.0-rc1")` + `mavenLocal()` in settings.
 - `./gradlew :sample:assembleDebug` → **BUILD SUCCESSFUL**; APK contains SDK shell
-  assets (46,776 B arm64 etc.); installs and launches on-device, process alive.
+  assets (53,688 B arm64 etc.); installs and launches on-device, process alive.
 - **Time to first successful command**: pre-existing sample code; the integration
   delta (publish + switch + build) was one working session segment.
 

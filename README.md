@@ -26,7 +26,7 @@
 ---
 
 > [!TIP]
-> **PureShell** is not a terminal app — it's a **shell capability** you embed. One Gradle line gives your Android app a real, programmable shell with a local HTTP API. No root, no proot, no GPL.
+> **PureShell** is not a terminal app — it's a **shell capability** you embed. One Gradle line gives your Android app a real, programmable shell in-process (the demo app additionally shows a loopback HTTP surface — not part of the SDK). No root, no proot, no GPL.
 
 ## Visual Demo
 
@@ -46,11 +46,11 @@
 | Need | Current Options | PureShell |
 |------|-----------------|-----------|
 | **In-app automation** | Hardcode every action | Users script their own workflows |
-| **AI agent execution** | LLMs only suggest, can't run | Local HTTP API = real execution |
+| **AI agent execution** | LLMs only suggest, can't run | In-process SDK = real execution (demo HTTP API shows the pattern) |
 | **MDM/remote diagnostics** | Push configs, not scripts | Push scripts, get JSON results |
 | **Dev tools on mobile** | Toy REPLs, no real shell | Real PTY, fork/exec, pipes |
 
-**Root cause:** The only real shell on Android is **Termux — GPLv3**, forcing copyleft on your entire app. PureShell gives you a **real, auditable shell** with a **local HTTP API** — Apache-2.0 licensed, no root, no proot, no GPL.
+**Root cause:** The only real shell on Android is **Termux — GPLv3**, forcing copyleft on your entire app. PureShell gives you a **real, auditable shell** as an embeddable SDK — Apache-2.0 licensed, no root, no proot, no GPL.
 
 ---
 
@@ -65,7 +65,7 @@ then consume it exactly as an external embedder would):
 ```gradle
 // settings.gradle.kts / build.gradle.kts repositories
 mavenLocal()  // until Maven Central publishing lands at GA
-implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin
@@ -98,7 +98,7 @@ adb install -r pureshell-v1.2.0-rc4.apk
 | **Apache-2.0** | Permissive license, no copyleft — legal approves |
 | **No Root / No Proot** | Runs in app sandbox, stock Android, Play Store safe |
 | **Real PTY/JNI** | Not a REPL — real `fork/exec/waitpid`, real pipes, real signals |
-| **Local HTTP API** | Kotlin, Java, Flutter, React Native, WebView — all call the same API |
+| **In-process SDK** | Kotlin/Java embedders call the frozen facade directly; the demo app's loopback HTTP API (not in the SDK) shows the same pattern for other runtimes |
 | **Dual Shell Mode** | Bundled (Apache-2.0) OR system `/system/bin/sh` (mksh, POSIX) |
 | **Evidence-Gated CI** | Every claim has a `wc -l -c` / `readelf -h` / `unzip -l` command |
 | **Patent Grant (Apache §3)** | Perpetual, worldwide, royalty-free patent license |
@@ -240,12 +240,12 @@ wc -l -c app/src/main/c/shell.c
 # 2197 lines / 77,384 bytes
 
 # Verify binary
-wc -c app/src/main/assets/bin/sh
-# 46,776 bytes
+wc -c pureshell-sdk/src/main/assets/bin/sh
+# 53,688 bytes
 
 # Verify ELF
-readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0x1fd8, interpreter /system/bin/linker64
+readelf -h pureshell-sdk/src/main/assets/bin/sh
+# ELF64, AArch64, DYN, entry 0x2810, interpreter /system/bin/linker64
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'

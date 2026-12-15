@@ -9,7 +9,7 @@ title: Getting Started — PureShell
 
 ### Gradle (Recommended)
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 ```
 
 ### Direct APK
@@ -48,7 +48,7 @@ wc -l -c app/src/main/c/shell.c
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 46,776 bytes
+# 53,688 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh

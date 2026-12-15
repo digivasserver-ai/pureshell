@@ -48,7 +48,7 @@ PureShell is **not a terminal app**. It's a **shell capability** you embed in yo
 ## Quick Start
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin
@@ -80,7 +80,7 @@ val response = client.get("http://localhost:8795/health",
 | Artifact | Size | Verification |
 |----------|------|--------------|
 | `shell.c` | 2197 lines / 77,384 bytes | `wc -l -c` |
-| `assets/bin/sh` | 46,776 bytes | ELF64 AArch64 PIE |
+| `assets/bin/sh` | 53,688 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` (arm64-v8a) | 12,208 bytes | PTY/JNI bridge |
 | APK (signed release) | 830 KB | `unzip -l` = no GPL |
 

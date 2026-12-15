@@ -14,20 +14,20 @@
 Cinematic tech product video: "PureShell — Shell as a Capability for Android"
 
 OPENING (0-3s): Extreme close-up of Android terminal cursor blinking in darkness.
-$ implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+$ implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 [Enter key press → screen transforms]
 
 PROBLEM (3-15s): Split screen. LEFT: Termux logo with red "GPLv3 ⚠️ Legal blocks this" warning. RIGHT: Enterprise lawyer crossing arms, red X over Termux logo. Text: "GPLv3 = Legal blocks deployment"
 
 SOLUTION REVEAL (15-45s): PureShell logo animates in — "Shell as a Capability for Android". Quick cuts:
-- Gradle: implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+- Gradle: implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 - Kotlin: PureShell.run("ls -la") → instant JSON result
 - HTTP API: curl -H "Bearer $TOKEN" localhost:8795/tool/shell
 - Dual mode: Bundled (Apache-2.0) ↔ System (mksh/POSIX)
 
 EVIDENCE STACK (rapid fire — each claim = terminal command):
 $ wc -l -c shell.c           → "1844 lines, 62,453 bytes"
-$ readelf -h shell           → "ELF64, AArch64, entry 0x1fd8"
+$ readelf -h shell           → "ELF64, AArch64, entry 0x2810"
 $ unzip -l app.apk | grep gpl → "0 matches"
 $ python3 conformance/run.py → "18/18 PASS"
 $ curl localhost:8795/health → {"ok":true}
@@ -63,7 +63,7 @@ Clean minimal hero: "PureShell" in large JetBrains Mono font, gradient #58a6ff t
 Subtitle: "Shell as a Capability for Android" in Inter font. 
 Badges row: Apache-2.0 | 18/18 Conformance | No Root | No Proot | No GPL | 5 SDK Tests | 9 Hardening Tests. 
 Background: subtle animated wave gradient, light mode (#f8f9fa → #e9ecef). 
-Terminal prompt in corner: "$ implementation 'com.digivas.pureshell:pureshell:1.2.0'". 
+Terminal prompt in corner: "$ implementation 'com.digivas.pureshell:pureshell:1.3.0-rc1'". 
 Clean, professional, enterprise-ready aesthetic. 4K, cinematic lighting.
 ```
 
@@ -72,7 +72,7 @@ Clean, professional, enterprise-ready aesthetic. 4K, cinematic lighting.
 PureShell hero banner, dark mode, widescreen 16:9.
 "PureShell" in large JetBrains Mono, gradient #6ea8fe to #bb86fc.
 Subtitle in Inter. Badges in dark theme (#1a1a2e bg, #6ea8fe accent).
-Animated terminal prompt blinking: "$ implementation 'com.digivas.pureshell:pureshell:1.2.0'".
+Animated terminal prompt blinking: "$ implementation 'com.digivas.pureshell:pureshell:1.3.0-rc1'".
 Animated wave gradients in background (#1a1a2e → #16213e).
 Animated terminal cursor blinking. Developer-native aesthetic. 4K.
 ```
@@ -230,7 +230,7 @@ Key moments:
 ### Voiceover Script (Male, 30s, Technical/Confident)
 ```
 [0:00-0:03] Silence. Single keypress sound.
-$ implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+$ implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 
 [0:03-0:15] 
 "The only real shell on Android is Termux. But it's GPLv3. 

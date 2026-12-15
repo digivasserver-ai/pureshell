@@ -11,24 +11,15 @@ android {
         applicationId = "com.digivas.deepsync.pureshell"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.2.0-deepsync"
+        versionCode = 11
+        versionName = "1.3.0-rc1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // The PTY bridge is a JNI .so. It is built OUTSIDE Gradle with the Termux
-    // clang (aarch64-linux-android), then dropped in as a prebuilt. Gradle's own
-    // externalNativeBuild needs the full NDK (~1GB); this avoids it because Termux's
-    // clang already targets the same bionic ABI. See tools/build_pty.sh.
-    sourceSets["main"].jniLibs.srcDir("src/main/prebuilt")
-
-    // Shell binaries are committed prebuilts in pureshell-sdk (canonical, tracked in git).
-    // Point assets directly at that directory: no copy step, no generated files in the
-    // app source tree, and the APK always ships the exact committed SDK shell binaries.
-    // Rebuild them manually with tools/build_shell.sh (pinned toolchain) and commit.
-    sourceSets["main"].assets.setSrcDirs(
-        listOf(project(":pureshell-sdk").layout.projectDirectory.dir("src/main/assets").asFile)
-    )
+    // PTY bridge (.so) and shell binaries arrive via the :pureshell-sdk library
+    // dependency below: its jniLibs prebuilt dir and assets merge into this APK,
+    // so the demo app dogfoods exactly what embedders consume. (Built outside
+    // Gradle with Termux clang — see tools/build_pty.sh; committed in the SDK.)
 
     buildTypes {
         release {
@@ -56,6 +47,7 @@ android {
 //  release lint-model task fail Gradle's implicit-dependency validation.)
 
 dependencies {
+    implementation(project(":pureshell-sdk"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     // Deliberately NO androidx dependencies in the app itself.

@@ -58,7 +58,7 @@ jobs:
           # CI does NOT rebuild them (toolchain drift would change sizes).
           # Rebuild manually with: tools/build_pty.sh + tools/build_abi_variants.sh
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            test -f "app/src/main/prebuilt/$abi/libptyjni.so" || { echo "MISSING app prebuilt $abi/libptyjni.so"; exit 1; }
+            test -f "pureshell-sdk/src/main/prebuilt/$abi/libptyjni.so" || { echo "MISSING SDK prebuilt $abi/libptyjni.so"; exit 1; }
             test -f "pureshell-sdk/src/main/assets/bin/$abi/sh" || { echo "MISSING SDK shell $abi/sh"; exit 1; }
           done
           echo "Committed prebuilts present for all 4 ABIs"
@@ -97,6 +97,41 @@ jobs:
           name: pureshell-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+
+  verify-arm:
+    name: Verify Bundled Shell (arm64)
+    # Native arm64 runner: the bundled shell is an aarch64 Android ELF, so
+    # only an arm64 host can exec it (the x86 leg above validates the harness
+    # against /bin/sh instead). Free/unlimited for public repos.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Android SDK (preinstalled on runner)
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          echo "SDK OK: $ANDROID_HOME"
+      - name: Make scripts executable
+        run: |
+          chmod +x tools/*.sh
+          chmod +x conformance/*.py
+          chmod +x conformance/*.sh
+      - name: Build APK
+        run: bash tools/build_apk.sh
+        timeout-minutes: 20
+      - name: Verify measurements
+        run: bash tools/verify_measurements.sh
+      - name: Run conformance against bundled shell (native arm64)
+        run: python3 conformance/run.py pureshell-sdk/src/main/assets/bin/arm64-v8a/sh
+      - name: Run differential vs dash (bundled shell)
+        run: python3 conformance/differential.py
 
   pages-deploy:
     needs: verify
@@ -152,10 +187,10 @@ jobs:
           echo "SDK OK: $ANDROID_HOME"
       - name: Setup GPG
         run: |
-          echo "$SIGNING_SECRET_KEY_RING_FILE" | base64 -d > secring.gpg
-          gpg --import secring.gpg
+          echo "$SIGNING_SECRET_KEY_RING_FILE" | base64 -d > "$RUNNER_TEMP/secring.gpg"
+          gpg --import "$RUNNER_TEMP/secring.gpg"
       - name: Publish to Maven Central
-        run: ./gradlew :pureshell-sdk:publishReleasePublicationToSonatypeRepository --no-daemon
+        run: ./gradlew :pureshell-sdk:publishReleasePublicationToSonatypeRepository --no-daemon -Psigning.keyId="$SIGNING_KEY_ID" -Psigning.password="$SIGNING_PASSWORD" -Psigning.secretKeyRingFile="$RUNNER_TEMP/secring.gpg"
         env:
           OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           OSSRH_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}

@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0-rc1] - Unreleased (2026-12-15)
+
+API widening (minor bump): `TerminalEmulator`, `KeyEncoder` and the
+emulator-backed `ShellSession` are promoted from SDK-internal/app copies to
+public SDK API (recorded in `pureshell-sdk/api.txt`); `Bootstrap` and
+`PtyNative` stay internal. Additive only — the frozen `PureShell` facade is
+unchanged.
+
+### Changed
+- `:app` now depends on `:pureshell-sdk` and its five duplicated copies
+  (Bootstrap/ShellSession/TerminalEmulator/KeyEncoder/PtyNative) are deleted;
+  the demo dogfoods the SDK. The SDK `Bootstrap` gains the app's SHA-256
+  asset fingerprint (stale-shell-after-APK-update fix, observed 2026-12-13)
+  and SDK `ShellSession` gains the `InterruptedException` stop() fix.
+- Default `ShellMode` is now `BUNDLED` (the Apache-2.0 shell) in
+  `run`/`runStreaming`/`runScript`; `SYSTEM` (mksh) is opt-in for full POSIX.
+  KDoc corrected: bundled supports compound commands/functions/heredoc/`case`.
+- Maven publication version `1.2.0-rc4` → `1.3.0-rc1`; a named `sonatype`
+  staging repository and conditional GPG signing are wired in
+  `pureshell-sdk/build.gradle.kts` (CI `publish-maven` job now passes an
+  absolute `signing.secretKeyRingFile`).
+- The newer arm64 `libptyjni.so` (12,208 B) previously only in `app/` is now
+  the SDK's canonical prebuilt for that ABI.
+
+### Fixed
+- Gate (`tools/verify_measurements.sh`) now guards binary-size prose:
+  stale `46,776`/`0x1fd8` in current docs fails, and key docs must state the
+  current 53,688 B binary. Bootstrap-fingerprint check now reads the SDK copy.
+- Docs: demo-app HTTP API no longer pitched as an SDK feature
+  (README/why-pureshell/competitive aligned).
+
+### CI
+- New `verify-arm` job on `ubuntu-24.04-arm` builds the APK and runs
+  conformance + differential against the bundled arm64 shell natively.
+
 ## [1.2.0-rc4] - 2026-12-13
 
 ### Fixed

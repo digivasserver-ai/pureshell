@@ -8,7 +8,7 @@
 ### Hook (0-3s) — Pattern Interrupt
 ```
 [Black screen, terminal cursor blinking]
-$ implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+$ implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 
 [Cut to: Android app running, terminal opens, prompt appears]
 $ echo "Shell as a Capability"
@@ -35,7 +35,7 @@ Legal blocks it. Procurement blocks it. Your app ships without a shell."
 Voiceover: "PureShell. Not a terminal app. A shell capability you embed."
 
 [Demo montage — rapid cuts:]
-• Gradle: implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
+• Gradle: implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
 • Kotlin: PureShell.run("ls -la") → instant JSON result
 • HTTP API: curl -H "Bearer $TOKEN" localhost:8795/tool/shell
 • Dual mode toggle: Bundled (Apache-2.0) ↔ System (mksh/POSIX)
@@ -48,7 +48,7 @@ Voiceover: "One Gradle line. Real PTY. Real fork/exec. Real pipes. Apache-2.0. N
 [Rapid verification sequence — each claim = command on screen]
 
 $ wc -l -c shell.c           → "2197 lines, 77,384 bytes"
-$ readelf -h shell           → "ELF64, AArch64, entry 0x1fd8"
+$ readelf -h shell           → "ELF64, AArch64, entry 0x2810"
 $ unzip -l app.apk | grep gpl → "0 matches"
 $ python3 conformance/run.py → "18/18 PASS"
 $ curl localhost:8795/health → {"ok":true}
@@ -983,10 +983,10 @@ flowchart TD
 <span class="output">2197 lines / 77,384 bytes</span>
 
 <span class="prompt">$</span> <span class="command">wc -c app/src/main/assets/bin/sh</span>
-<span class="output">46,776 bytes</span>
+<span class="output">53,688 bytes</span>
 
 <span class="prompt">$</span> <span class="command">readelf -h app/src/main/assets/bin/sh</span>
-<span class="output">ELF64, AArch64, DYN, entry 0x1fd8, interpreter /system/bin/linker64</span>
+<span class="output">ELF64, AArch64, DYN, entry 0x2810, interpreter /system/bin/linker64</span>
 
 <span class="prompt">$</span> <span class="command">unzip -l app-debug.apk | grep -E '\.so$|bin/sh'</span>
 <span class="output">8 artifacts: 4× libptyjni.so + 4× sh</span>

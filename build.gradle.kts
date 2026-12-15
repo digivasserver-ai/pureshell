@@ -5,7 +5,7 @@
 // unexplained killer (signal 36) lived. This app execs real Android-native binaries
 // directly through /system/bin/linker64, so there is no interception layer at all.
 //
-// Verified preconditions on the target device (Samsung S24 FE, Android 16/SDK 36):
+// Verified preconditions on the target device (Samsung S24 FE, Android 17/SDK 37; compileSdk 36):
 //   /dev/kvm exists but SELinux denies it to shell  -> VM route is closed, hence this
 //   /system/lib64/libc.so exports forkpty/openpty/login_tty -> the JNI PTY layer works
 //   No VirtualizationService                                -> no AVF fallback

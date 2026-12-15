@@ -198,9 +198,20 @@ if [ "$ACTUAL_FUNCS" != "$EXPECTED_FUNCS" ]; then
 fi
 
 OTHER_SDK_FILES=$(find "$ROOT/pureshell-sdk/src/main/java" -name '*.kt' ! -name 'PureShell.kt')
-if grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTHER_SDK_FILES >/dev/null; then
-  echo "FAIL undocumented top-level public type outside PureShell.kt"; fail=1
+# Deliberate 1.3.0-rc1 widening: the emulator-backed terminal layer is public
+# SDK API (embedders building a terminal UI need it; the demo app dogfoods it).
+# Bootstrap/PtyNative stay internal. Any OTHER new public type fails here.
+UNDOCUMENTED_PUBLIC=$(grep -hE '^(public )?(class|object|interface|data class) [A-Z][A-Za-z]+' $OTHER_SDK_FILES \
+  | grep -vE '^(class TerminalEmulator|object KeyEncoder|class ShellSession)\b' || true)
+if [ -n "$UNDOCUMENTED_PUBLIC" ]; then
+  echo "FAIL undocumented top-level public type outside PureShell.kt:"; echo "$UNDOCUMENTED_PUBLIC"; fail=1
 fi
+for line in \
+  "public class TerminalEmulator" \
+  "public object KeyEncoder" \
+  "public class ShellSession"; do
+  grep -qxF "$line" "$ROOT/pureshell-sdk/api.txt" || { echo "FAIL api.txt lacks promoted type: $line"; fail=1; }
+done
 echo "OK   public surface freeze (see pureshell-sdk/api.txt)"
 
 # Contract tests live with the SDK artifact they verify.
@@ -276,7 +287,7 @@ fi
 # Bootstrap must fingerprint the packaged asset. A bare "already extracted" stamp
 # (or no stamp at all) means an updated APK can keep executing the previous build's
 # shell binary - observed on device 2026-12-13 (APK asset 32,136 B, disk 11,144 B).
-BOOTSTRAP="$ROOT/app/src/main/java/dev/lab/pureshell/Bootstrap.kt"
+BOOTSTRAP="$ROOT/pureshell-sdk/src/main/java/dev/lab/pureshell/Bootstrap.kt"
 if grep -q 'assetFingerprint' "$BOOTSTRAP" && grep -q 'stamp.writeText' "$BOOTSTRAP"; then
   echo "OK   bootstrap fingerprints the packaged shell asset"
 else
@@ -292,12 +303,31 @@ fi
 # measurements or claims the code no longer makes. Historical records
 # (provenance milestones, compliance growth note, session logs) are exempt.
 CURRENT_DOCS="$ROOT/README.md $ROOT/docs/brand.md $ROOT/docs/competitive.md $ROOT/docs/why-pureshell.md $ROOT/docs/architecture.md $ROOT/docs/getting-started.md $ROOT/docs/index.md"
-for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell' 'pureshell:1.2.0"'; do
+for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell' 'pureshell:1.2.0"' '46,776' '0x1fd8'; do
   if grep -q "$stale" $CURRENT_DOCS; then
     echo "FAIL stale claim '$stale' present in current docs (see cross-doc audit 2026-12-14)"; fail=1
   fi
 done
 echo "OK   no superseded measurements/claims in current docs"
+for f in README.md docs/index.md docs/compliance.md docs/getting-started.md docs/why-pureshell.md; do
+  if grep -q '53,688\|53688' "$ROOT/$f"; then echo "OK   $f states binary size 53688"; else echo "FAIL $f does not state current binary size 53688"; fail=1; fi
+done
+# Hash pinning for committed prebuilts: size checks alone let a same-size
+# drift through (the arm64 .so differed between app/ and sdk/ at 11,832 vs
+# 12,208 B — size caught that one, a same-size swap would not). Rebuilding a
+# prebuilt intentionally means updating these hashes in the same commit.
+declare -A EXPECTED_SO_SHA256=(
+  [arm64-v8a]=8dbf3a44196f27e63518db65644f46ab3b60a06f6e16d591a2d1e425f500a734
+  [armeabi-v7a]=16bf68c89ad6d753a186c08f01d8be3adcb1e120102d7590c02ffc1e7c47d66a
+  [x86]=cd3b087a7499694a0cba0c671081febca2bee0cf273c0c93dd28223048bcfbcd
+  [x86_64]=47532c7bff193fee652a11ab750bbe0266edfb4895461af537556c47ff3fd478
+)
+for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+  ACTUAL_SHA=$(sha256sum "$ROOT/pureshell-sdk/src/main/prebuilt/$abi/libptyjni.so" | awk '{print $1}')
+  check "libptyjni.so sha256 ($abi)" "$ACTUAL_SHA" "${EXPECTED_SO_SHA256[$abi]}"
+done
+ACTUAL_SH_SHA=$(sha256sum "$ROOT/pureshell-sdk/src/main/assets/bin/arm64-v8a/sh" | awk '{print $1}')
+check "arm64 sh sha256" "$ACTUAL_SH_SHA" "42d7d09cfa0e382b6359520133b29ed82fb0c3b8a0470a045934992698f46ac1"
 # Committed SDK shell binaries present for every ABI (canonical artifacts).
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   SSDK_BIN="$ROOT/pureshell-sdk/src/main/assets/bin/$abi/sh"

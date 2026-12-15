@@ -60,7 +60,7 @@ Core source files carry a pre-filing notice (deliberately **not** "patent pendin
 Files marked:
 - `app/src/main/c/shell.c`
 - `app/src/main/c/ptyjni.c`
-- `app/src/main/java/dev/lab/pureshell/PtyNative.kt`
+- `pureshell-sdk/src/main/java/dev/lab/pureshell/PtyNative.kt`
 - `check_evidence.sh` (evidence-gated commit system)
 
 ## Provisional applications in preparation (not yet filed)
