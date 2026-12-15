@@ -270,7 +270,8 @@ python3 conformance/run.py /path/to/shell
 ## Requirements
 
 - Android 8.0+ (API 26+)
-- Internet permission (for HTTP API)
+- No Internet permission required by the SDK (in-process PTY/JNI, no HTTP
+  server); the demo app declares `INTERNET` for its loopback HTTP service
 - No root, no proot, no special permissions
 
 ---
