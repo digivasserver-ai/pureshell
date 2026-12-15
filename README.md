@@ -56,10 +56,16 @@
 
 ## Quickstart
 
-### Gradle (Recommended)
+### Gradle
+
+Not yet on Maven Central — the current coordinate is the release candidate
+(publish it locally first: `./gradlew :pureshell-sdk:publishReleasePublicationToMavenLocal`,
+then consume it exactly as an external embedder would):
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0"
+// settings.gradle.kts / build.gradle.kts repositories
+mavenLocal()  // until Maven Central publishing lands at GA
+implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 ```
 
 ```kotlin
@@ -74,9 +80,9 @@ println("Output: ${result.stdout}")
 
 ### Direct APK
 
-Download the latest signed APK:
+Download the latest release APK:
 
-- **Release (signed)**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (830 KB)
+- **Release**: [pureshell-v1.2.0-rc4.apk](https://digivasserver-ai.github.io/pureshell/apks/pureshell-v1.2.0-rc4.apk) (830 KB) — signed with the project debug keystore (`CN=PureShell Debug`); re-sign with your own key for distribution
 - **Debug**: [Releases page](https://github.com/digivasserver-ai/pureshell/releases)
 
 ```bash
@@ -106,23 +112,23 @@ adb install -r pureshell-v1.2.0-rc4.apk
 flowchart TD
     subgraph App[Android App Process]
         direction TB
-        UI[📱 Kotlin UI<br/>TerminalView · Dashboard · Settings]
-        Session[🔄 ShellSession<br/>PTY Owner · Lifecycle]
-        JNI[🔗 JNI Bridge<br/>ptyjni.c]
-        API[🌐 HTTP API Server<br/>SyncService · Port 8795]
+        UI["📱 Kotlin UI\nTerminalView · Dashboard · Settings"]
+        Session["🔄 ShellSession\nPTY Owner · Lifecycle"]
+        JNI["🔗 JNI Bridge\nptyjni.c"]
+        API["🌐 HTTP API Server\nSyncService · Port 8795"]
     end
 
     subgraph Native[Native Layer]
         direction TB
-        PTY[🖥️ PTY Master/Slave<br/>openpty · fork/exec]
-        Shell[(🐚 Native Shell<br/>shell.c (bundled) OR<br/>/system/bin/sh (system))]
+        PTY["🖥️ PTY Master/Slave\nopenpty · fork/exec"]
+        Shell[("🐚 Native Shell\nshell.c (bundled) OR\n/system/bin/sh (system)")]
     end
 
     subgraph External[External Access]
         direction TB
-        SDK[📦 PureShell SDK<br/>run · runStreaming · openSession]
-        HTTP[🔌 Local HTTP API<br/>Bearer Token Auth]
-        UDS[🔒 Unix Domain Socket<br/>@pureshell.sock (abstract)]
+        SDK["📦 PureShell SDK\nrun · runStreaming · openSession"]
+        HTTP["🔌 Local HTTP API\nBearer Token Auth"]
+        UDS["🔒 Unix Domain Socket\n@pureshell.sock (abstract)"]
     end
 
     UI -.->|onInput / onSize| Session
@@ -174,20 +180,28 @@ Both use the **same PTY path** — only the executable changes.
 
 ## API Reference
 
-## API Reference
+**SDK API (what embedders call):** `PureShell.init(context)`, `PureShell.run(command, shellMode)`,
+`PureShell.runStreaming(...)`, `PureShell.runScript(...)`, `PureShell.openSession(...)` —
+see `pureshell-sdk/api.txt` for the frozen surface. The SDK ships **no HTTP server**.
 
-### Base URL
+**Demo app HTTP API (not part of the SDK):** the `:app` deepsync demo service exposes the
+loopback HTTP API below. It is the lab/demo app's surface, documented here because the
+signed APK includes it — embedders evaluating the SDK can ignore this section.
+
+### Base URL (demo app)
 ```
 http://localhost:8795
 ```
 Default port **8795** (configurable in settings)
 
-### Authentication
+### Authentication (demo app)
 All endpoints require Bearer token:
 ```http
 Authorization: Bearer <token>
 ```
-Token is auto-generated on first run, stored in app-private `SharedPreferences`.
+The secret is generated fresh on every server start (per-run, 32 bytes) and persisted to
+app-private `SharedPreferences` so Settings can show the current run's value. Header auth
+only — query-string tokens are not accepted. See `docs/security.md` for the full model.
 
 ### Endpoints
 

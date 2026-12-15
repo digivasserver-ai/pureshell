@@ -292,7 +292,7 @@ fi
 # measurements or claims the code no longer makes. Historical records
 # (provenance milestones, compliance growth note, session logs) are exempt.
 CURRENT_DOCS="$ROOT/README.md $ROOT/docs/brand.md $ROOT/docs/competitive.md $ROOT/docs/why-pureshell.md $ROOT/docs/architecture.md $ROOT/docs/getting-started.md $ROOT/docs/index.md"
-for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell'; do
+for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell' 'pureshell:1.2.0"'; do
   if grep -q "$stale" $CURRENT_DOCS; then
     echo "FAIL stale claim '$stale' present in current docs (see cross-doc audit 2026-12-14)"; fail=1
   fi

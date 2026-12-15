@@ -14,13 +14,13 @@
 Cinematic tech product video: "PureShell — Shell as a Capability for Android"
 
 OPENING (0-3s): Extreme close-up of Android terminal cursor blinking in darkness.
-$ implementation "com.digivas.pureshell:pureshell:1.2.0"
+$ implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 [Enter key press → screen transforms]
 
 PROBLEM (3-15s): Split screen. LEFT: Termux logo with red "GPLv3 ⚠️ Legal blocks this" warning. RIGHT: Enterprise lawyer crossing arms, red X over Termux logo. Text: "GPLv3 = Legal blocks deployment"
 
 SOLUTION REVEAL (15-45s): PureShell logo animates in — "Shell as a Capability for Android". Quick cuts:
-- Gradle: implementation "com.digivas.pureshell:pureshell:1.2.0"
+- Gradle: implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 - Kotlin: PureShell.run("ls -la") → instant JSON result
 - HTTP API: curl -H "Bearer $TOKEN" localhost:8795/tool/shell
 - Dual mode: Bundled (Apache-2.0) ↔ System (mksh/POSIX)
@@ -230,7 +230,7 @@ Key moments:
 ### Voiceover Script (Male, 30s, Technical/Confident)
 ```
 [0:00-0:03] Silence. Single keypress sound.
-$ implementation "com.digivas.pureshell:pureshell:1.2.0"
+$ implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 
 [0:03-0:15] 
 "The only real shell on Android is Termux. But it's GPLv3. 

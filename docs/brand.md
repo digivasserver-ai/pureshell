@@ -147,7 +147,7 @@ PureShell.runScript("""
 > **"Add a shell to your app in 5 minutes. Apache-2.0. No root. No GPL. Just works."**
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0"
+implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 ```
 
 ```kotlin

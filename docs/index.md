@@ -48,7 +48,7 @@ PureShell is **not a terminal app**. It's a **shell capability** you embed in yo
 ## Quick Start
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0"
+implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 ```
 
 ```kotlin

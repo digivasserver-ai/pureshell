@@ -25,7 +25,7 @@ title: Why PureShell — One-Pager
 ## The Solution
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.2.0"
+implementation "com.digivas.pureshell:pureshell:1.2.0-rc4"
 ```
 
 ```kotlin
