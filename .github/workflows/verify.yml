@@ -113,10 +113,24 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Android SDK (preinstalled on runner)
+      - name: Android SDK (install if absent)
+        # VERIFIED run 49600304392: the arm64 hosted image does NOT preinstall
+        # the Android SDK (ANDROID_HOME unset), unlike the x86 leg. Install
+        # platform/build-tools via sdkmanager (Java tool, runs on arm64 JVM).
         run: |
+          export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          fi
           test -d "$ANDROID_HOME/platforms/android-36"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "SDK OK: $ANDROID_HOME"
       - name: Make scripts executable
         run: |
