@@ -103,45 +103,21 @@ jobs:
     # Native arm64 runner: the bundled shell is an aarch64 Android ELF, so
     # only an arm64 host can exec it (the x86 leg above validates the harness
     # against /bin/sh instead). Free/unlimited for public repos.
+    # This leg deliberately does NOT build the APK: AGP's aapt2 linux artifact
+    # is x86_64-only and cannot exec on arm64 (daemon startup Syntax error,
+    # run 49608276343) — and it doesn't need to. The x86 leg builds the APK
+    # and runs the full measurement gate incl. native inventory on the same
+    # commit; this leg's unique value is executing the bundled shell.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Setup JDK
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: Android SDK (install if absent)
-        # VERIFIED run 49600304392: the arm64 hosted image does NOT preinstall
-        # the Android SDK (ANDROID_HOME unset), unlike the x86 leg. Install
-        # platform/build-tools via sdkmanager (Java tool, runs on arm64 JVM).
-        run: |
-          export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then
-            mkdir -p "$ANDROID_HOME/cmdline-tools"
-            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
-            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
-          fi
-          test -d "$ANDROID_HOME/platforms/android-36"
-          test -d "$ANDROID_HOME/build-tools/36.0.0"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "SDK OK: $ANDROID_HOME"
       - name: Make scripts executable
         run: |
           chmod +x tools/*.sh
           chmod +x conformance/*.py
           chmod +x conformance/*.sh
-      - name: Build APK
-        run: bash tools/build_apk.sh || { echo "=== apk_build.log tail ==="; tail -80 /tmp/opencode/apk_build.log; exit 1; }
-        timeout-minutes: 20
-      - name: Verify measurements
-        run: bash tools/verify_measurements.sh
       - name: Run conformance against bundled shell (native arm64)
         run: python3 conformance/run.py pureshell-sdk/src/main/assets/bin/arm64-v8a/sh
       - name: Run differential vs dash (bundled shell)
