@@ -20,7 +20,7 @@ checklist is the exact sequence, in order.
 |--------|-------|
 | `OSSRH_USERNAME` | Central Portal user token username |
 | `OSSRH_PASSWORD` | Central Portal user token password |
-| `SIGNING_KEY_ID` | Last 8+ chars of the GPG key ID (long form preferred) |
+| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) |
 | `SIGNING_PASSWORD` | GPG key passphrase |
 | `SIGNING_SECRET_KEY_RING_FILE` | base64 of the binary secret keyring (`gpg --export-secret-keys`) |
 
@@ -33,7 +33,7 @@ so local builds never require a keyring.
 ## 2b. Pre-flight (before the tag push — catches the three classic failures)
 
 ```bash
-gpg --list-secret-keys --keyid-format LONG   # key exists; last 8+ chars = SIGNING_KEY_ID
+gpg --list-secret-keys --keyid-format LONG   # key exists; its 16-hex long ID = SIGNING_KEY_ID
 gpg --export-secret-keys --armor <KEYID> > /tmp/secring.asc   # SECRET keyring, not pubring
 base64 -w0 /tmp/secring.asc | wc -c          # ≈ the CI secret's length (sanity)
 echo test | gpg --clearsign --batch --pinentry-mode loopback \
@@ -43,8 +43,9 @@ echo test | gpg --clearsign --batch --pinentry-mode loopback \
 - `SIGNING_SECRET_KEY_RING_FILE` must decode to the **secret** keyring and be
   referenced by an **absolute path** (`$RUNNER_TEMP/secring.gpg` in CI);
   `~/.gnupg/secring.gpg` does not expand in a Gradle property.
-- `SIGNING_KEY_ID`: the long key ID (16 hex) or full fingerprint both work
-  with the signing plugin's property lookup; the passphrase must match.
+- `SIGNING_KEY_ID`: use the **long (16-hex) key ID** — the canonical value
+  everywhere in this doc (the signing plugin also accepts a full fingerprint,
+  but don't rely on short 8-hex IDs); the passphrase must match.
 
 ## 2c. Upload route: OSSRH is dead — compatibility endpoint (wired) or Portal-native
 

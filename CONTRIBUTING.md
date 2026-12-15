@@ -44,7 +44,7 @@ Thank you for your interest in contributing to PureShell! This document outlines
 
 ### Prerequisites
 
-- Android SDK (API 23+)
+- Android SDK (API 26+ — matches `minSdk = 26` in both modules; the gate asserts this)
 - NDK r29+ (for native compilation)
 - JDK 17+
 - Gradle 9.8+ (via wrapper)

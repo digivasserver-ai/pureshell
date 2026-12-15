@@ -21,7 +21,10 @@ unchanged.
   and SDK `ShellSession` gains the `InterruptedException` stop() fix.
 - Default `ShellMode` is now `BUNDLED` (the Apache-2.0 shell) in
   `run`/`runStreaming`/`runScript`; `SYSTEM` (mksh) is opt-in for full POSIX.
-  KDoc corrected: bundled supports compound commands/functions/heredoc/`case`.
+  (Correction to the rc4 entry below: rc4's changelog stated this default,
+  but the code default remained `SYSTEM` until this release — the flip
+  lands here.) KDoc corrected: bundled supports compound
+  commands/functions/heredoc/`case`.
 - Maven publication version `1.2.0-rc4` → `1.3.0-rc1`; a named `sonatype`
   staging repository and conditional GPG signing are wired in
   `pureshell-sdk/build.gradle.kts` (CI `publish-maven` job now passes an
