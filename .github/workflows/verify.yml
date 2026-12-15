@@ -70,22 +70,6 @@ jobs:
           gradle --version 2>/dev/null | head -4 || true
           bash tools/build_apk.sh || { echo "=== build_apk.log tail ==="; tail -60 /tmp/opencode/apk_build.log; exit 1; }
         timeout-minutes: 20
-      - name: Manual handoff to Central Portal
-        if: success()
-        # The compatibility endpoint only receives the deploy; without this
-        # handoff the deployment never appears in the Portal (upload appears
-        # to succeed, nothing is publishable). Bearer form first (Portal
-        # Publisher API style), Basic retry (Nexus deploy style) — same
-        # Portal token pair either way. Runs only after a successful deploy.
-        run: |
-          URL="https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
-          TOKEN64=$(printf '%s' "$OSSRH_USERNAME:$OSSRH_PASSWORD" | base64 -w0)
-          curl -fsS -X POST -H "Authorization: Bearer $TOKEN64" "$URL" \
-            || curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST "$URL"
-        env:
-          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          OSSRH_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
-
 
       - name: Verify measurements
         run: bash tools/verify_measurements.sh
@@ -216,3 +200,18 @@ jobs:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_SECRET_KEY_RING_FILE: ${{ secrets.SIGNING_SECRET_KEY_RING_FILE }}
         timeout-minutes: 20
+      - name: Manual handoff to Central Portal
+        if: success()
+        # The compatibility endpoint only receives the deploy; without this
+        # handoff the deployment never appears in the Portal (upload appears
+        # to succeed, nothing is publishable). Bearer form first (Portal
+        # Publisher API style), Basic retry (Nexus deploy style) — same
+        # Portal token pair either way. Runs only after a successful deploy.
+        run: |
+          URL="https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
+          TOKEN64=$(printf '%s' "$OSSRH_USERNAME:$OSSRH_PASSWORD" | base64 -w0)
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN64" "$URL" \
+            || curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST "$URL"
+        env:
+          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          OSSRH_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
