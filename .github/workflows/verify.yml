@@ -138,7 +138,7 @@ jobs:
           chmod +x conformance/*.py
           chmod +x conformance/*.sh
       - name: Build APK
-        run: bash tools/build_apk.sh
+        run: bash tools/build_apk.sh || { echo "=== apk_build.log tail ==="; tail -80 /tmp/opencode/apk_build.log; exit 1; }
         timeout-minutes: 20
       - name: Verify measurements
         run: bash tools/verify_measurements.sh
