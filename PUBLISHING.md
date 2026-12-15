@@ -61,9 +61,14 @@ Route A is the default wired here. **Route A needs the manual handoff**
 after the Gradle deploy, or the deployment never appears in the Portal:
 
 ```bash
-curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST \
+TOKEN64=$(printf '%s' "$OSSRH_USERNAME:$OSSRH_PASSWORD" | base64 -w0)
+curl -fsS -X POST -H "Authorization: Bearer $TOKEN64" \
+  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED" \
+  || curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST \
   "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
 ```
+(Bearer form first, Basic retry — CI's handoff step does exactly this and
+runs only `if: success()` after the deploy step.)
 
 (CI's `publish-maven` job runs exactly this after the publish step.
 `USER_MANAGED` stops at VALIDATED for a manual Publish click in the Portal;
