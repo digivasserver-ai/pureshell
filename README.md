@@ -12,6 +12,7 @@
     <a href="https://github.com/digivasserver-ai/pureshell/actions/workflows/verify.yml"><img src="https://img.shields.io/github/actions/workflow/status/digivasserver-ai/pureshell/verify.yml?label=Verification" alt="Verification" /></a>
     <a href="https://github.com/digivasserver-ai/pureshell/issues"><img src="https://img.shields.io/github/issues/digivasserver-ai/pureshell" alt="Issues" /></a>
     <a href="https://github.com/digivasserver-ai/pureshell/discussions"><img src="https://img.shields.io/github/discussions/digivasserver-ai/pureshell" alt="Discussions" /></a>
+    <a href="https://gateway.scarf.sh/digivasserver-ai/pureshell"><img src="https://scarf.sh/digivasserver-ai/pureshell/badge" alt="Scarf Analytics" /></a>
   </p>
 
   <p>
@@ -67,6 +68,15 @@ repositories {
 }
 implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
+
+> **Optional: Scarf gateway** (download analytics)
+> Create a gateway at [scarf.sh](https://scarf.sh) pointing to `https://repo1.maven.org/maven2/io/github/digivasserver-ai/pureshell/`, then use the gateway URL in place of `mavenCentral()`:
+> ```gradle
+> repositories {
+>     maven { url = uri("https://gateway.scarf.sh/your-org/pureshell/") }
+> }
+> implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
+> ```
 
 ```kotlin
 // Initialize once per app lifecycle
