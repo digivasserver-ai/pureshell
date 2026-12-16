@@ -189,9 +189,13 @@ jobs:
           [ "v$EXPECTED" = "$TAG" ] || { echo "FAIL tag $TAG != publication version v$EXPECTED"; exit 1; }
           echo "OK tag $TAG == publication version v$EXPECTED"
       - name: Setup GPG
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           echo "$SIGNING_SECRET_KEY_RING_FILE" | base64 -d > "$RUNNER_TEMP/secring.gpg"
-          gpg --import "$RUNNER_TEMP/secring.gpg"
+          # Passphrase-protected secret key import needs a pinentry; CI has no TTY,
+          # so loopback + passphrase (gpg 2.4 otherwise fails "Inappropriate ioctl for device").
+          gpg --batch --pinentry-mode loopback --passphrase "$SIGNING_PASSWORD" --import "$RUNNER_TEMP/secring.gpg"
       - name: Publish to Maven Central
         run: ./gradlew :pureshell-sdk:publishReleasePublicationToSonatypeRepository --no-daemon -Psigning.keyId="$SIGNING_KEY_ID" -Psigning.password="$SIGNING_PASSWORD" -Psigning.secretKeyRingFile="$RUNNER_TEMP/secring.gpg"
         env:
