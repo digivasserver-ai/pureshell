@@ -4,25 +4,61 @@ The code-side pipeline is proven (local `mavenLocal` publish + sample build +
 CI green). The remaining steps need **secrets only the owner holds** — this
 checklist is the exact sequence, in order.
 
+## 0. Status — 2026-12-16 (verified this date)
+
+- **GPG signing key exists** — primary `[SC]` `8A9B03043F94A775` (rsa4096),
+  fingerprint `9BDEB66A2EC2499A080694768A9B03043F94A775`, uid
+  `Jean-Pierre van der schyff <hello@digivas.io>` (the project address, not a
+  personal Gmail). Created 2026-12-16. **Note:** `SIGNING_KEY_ID` must be the
+  last 16 hex of the *fingerprint* (`8A9B03043F94A775`) — taking bytes 9–16 of
+  the fingerprint instead yields a plausible-looking but wrong ID.
+- **Public key published** to `keyserver.ubuntu.com` (2026-12-16). `dirmngr` is
+  broken in the lab proot (`gpgconf`: "Configuration file of component
+  DirMngr is broken"), so the upload was done via
+  `curl -X POST https://keyserver.ubuntu.com/pks/add --data-urlencode keytext@key.asc`
+  and verified by querying the same keyserver afterwards.
+- **Portal token works** — `GET /api/v1/publisher/deployments` returns
+  `HTTP 200 {"deployments": [], ...}` as of 2026-12-16. **Zero deployments have
+  ever been uploaded**, so `v1.3.0-rc1` has definitely not been published.
+- **CI secrets: 2 of 5 set** (`OSSRH_USERNAME`, `OSSRH_PASSWORD`, 2026-12-16).
+  Remaining: `SIGNING_KEY_ID`, `SIGNING_PASSWORD`, `SIGNING_SECRET_KEY_RING_FILE`.
+  Exporting the secret key headless requires the passphrase
+  (`--pinentry-mode loopback`); without it the agent times out with no TTY.
+- **`publish-maven` never ran for `v1.3.0-rc1`** — the release was created via
+  the GitHub UI/API, which does **not** emit `push` events, so the tag-gated
+  job never triggered. Fix: delete + re-push `v1.3.0-rc1` on the same commit
+  (`d829697`) so a real push event fires the workflow. Awaiting owner approval.
+  (Note: `publish-maven` is a **job inside `verify.yml`**, not a workflow file.)
+- **Namespace `com.digivas.pureshell`** — assumed, not yet positively confirmed
+  in the Portal UI; the empty deployments list is consistent with either state.
+
 ## 1. One-time account setup
 
 - [ ] Central Portal account with a verified namespace `com.digivas.pureshell`
       (central.sonatype.com → "Add namespace" → prove ownership via the DNS/TXT
-      or repository check it offers).
-- [ ] User Token (Central Portal → View Profile → **Generate User Token**) —
-      used as the publish username/password pair.
-- [ ] GPG key for artifact signing, with the public key published to a keyserver
-      (`hkp://keyserver.ubuntu.com`) so consumers can verify signatures.
+      or repository check it offers). *(Unverified as of 2026-12-16 — token works, but verification status not confirmed.)*
+- [x] User Token (Central Portal → View Profile → **Generate User Token**) —
+      used as the publish username/password pair. (Generated; token verified
+      2026-12-16; stored as repo secrets `OSSRH_USERNAME` / `OSSRH_PASSWORD`.)
+- [x] GPG key for artifact signing, with the public key published to a keyserver
+      (`keyserver.ubuntu.com` via HTTP POST). Done 2026-12-16 — fingerprint
+      `9BDEB66A2EC2499A080694768A9B03043F94A775`.
 
 ## 2. CI secrets (repo → Settings → Secrets → Actions)
 
-| Secret | Value |
-|--------|-------|
-| `OSSRH_USERNAME` | Central Portal user token username |
-| `OSSRH_PASSWORD` | Central Portal user token password |
-| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) |
-| `SIGNING_PASSWORD` | GPG key passphrase |
-| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the binary secret keyring (`gpg --export-secret-keys`) |
+Status 2026-12-16: `OSSRH_USERNAME` and `OSSRH_PASSWORD` are set (on 2/5).
+
+| Secret | Value | Status 2026-12-16 |
+|--------|-------|--------------------|
+| `OSSRH_USERNAME` | Central Portal user token username | ✅ set |
+| `OSSRH_PASSWORD` | Central Portal user token password | ✅ set |
+| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) — use the **last 16 hex of the fingerprint** | `8A9B03043F94A775` (not yet set) |
+| `SIGNING_PASSWORD` | GPG key passphrase | not yet set |
+| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the secret keyring (`gpg --batch --pinentry-mode loopback --passphrase-file <file> --export-secret-keys --armor`) | not yet set |
+
+Headless export note: `gpg --export-secret-keys` may route through the agent
+and time out with no TTY. Use `--pinentry-mode loopback --passphrase-file` and
+a root-only passphrase file. Do not put the passphrase in any committed file.
 
 The CI `publish-maven` job decodes the keyring to `$RUNNER_TEMP/secring.gpg`
 (**absolute path — Gradle does not expand `~`**) and passes
@@ -95,8 +131,18 @@ with the new token works; the signing key requirement is unchanged (GPG
 5. Tag (annotated, `-a`) and push: `git tag -a v<version> -m "PureShell v<version>" && git push origin v<version>`
    — the tag triggers `publish-maven`, whose first step asserts the tag
    equals the publication version in `pureshell-sdk/build.gradle.kts`.
+   **The tag must reach the remote via `git push`** — a release created via
+   the GitHub web UI / REST API does **not** emit a `push` event and the job
+   will not run. If a release was cut in the UI (as `v1.3.0-rc1` was on
+   2026-12-16), delete and re-push the same tag on the same commit:
+   `git push origin :refs/tags/v<version> && git push origin v<version>`
+   — no history changes; the tag points at the identical commit.
 6. Watch the job: `gh run watch <id>` (or the Actions tab). Signing happens
    in-pipeline; the bundle uploads to Sonatype staging.
+7. `publish-maven` deploys with `publishingType=USER_MANAGED`, so the
+   deployment stops at **VALIDATED** — a human must click **Publish** in the
+   Portal before anything appears on repo1. (Observed 2026-12-16: zero
+   deployments on the Portal because the tag push never happened.)
 
 ## 4. Post-publish verification (do not skip)
 
