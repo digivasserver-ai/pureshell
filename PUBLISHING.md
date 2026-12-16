@@ -47,14 +47,21 @@ checklist is the exact sequence, in order.
      `DD6D96F7`; keyring must be the binary (non-armored) export.
   Re-push the tag (`v1.3.0-rc1` → main HEAD) to trigger.
   (Note: `publish-maven` is a **job inside `verify.yml`**, not a workflow file.)
-- **Namespace `com.digivas.pureshell`** — assumed, not yet positively confirmed
-  in the Portal UI; the empty deployments list is consistent with either state.
+- **Namespace `com.digivas.pureshell` NOT VERIFIED — proved 2026-12-16.** The
+  first real upload attempt reached the staging endpoint and got HTTP 400:
+  `Failed to process request: File is not related to an authorized namespace`.
+  Owner action: central.sonatype.com → Namespaces → add `com.digivas.pureshell`
+  and verify it (DNS TXT on digivas.io). No deployment was created (list still
+  empty). Everything before this gate (CI trigger, GPG import, signing,
+  upload PUT) has now been exercised successfully up to this 400.
 
 ## 1. One-time account setup
 
 - [ ] Central Portal account with a verified namespace `com.digivas.pureshell`
       (central.sonatype.com → "Add namespace" → prove ownership via the DNS/TXT
-      or repository check it offers). *(Unverified as of 2026-12-16 — token works, but verification status not confirmed.)*
+      or repository check it offers). **BLOCKER (proved 2026-12-16):** upload
+      rejected HTTP 400 "File is not related to an authorized namespace" →
+      namespace must be added + verified before any upload succeeds.
 - [x] User Token (Central Portal → View Profile → **Generate User Token**) —
       used as the publish username/password pair. (Generated; token verified
       2026-12-16; stored as repo secrets `OSSRH_USERNAME` / `OSSRH_PASSWORD`.)
