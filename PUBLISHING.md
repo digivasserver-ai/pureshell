@@ -6,12 +6,18 @@ checklist is the exact sequence, in order.
 
 ## 0. Status — 2026-12-16 (verified this date)
 
-- **GPG signing key exists** — primary `[SC]` `8A9B03043F94A775` (rsa4096),
-  fingerprint `9BDEB66A2EC2499A080694768A9B03043F94A775`, uid
-  `Jean-Pierre van der schyff <hello@digivas.io>` (the project address, not a
-  personal Gmail). Created 2026-12-16. **Note:** `SIGNING_KEY_ID` must be the
-  last 16 hex of the *fingerprint* (`8A9B03043F94A775`) — taking bytes 9–16 of
-  the fingerprint instead yields a plausible-looking but wrong ID.
+- **GPG signing key = Key 3** — primary `[SC]` `7F4244D6DD6D96F7` (rsa4096,
+  no expiry), fingerprint `877921E34A216F784E4C8AE97F4244D6DD6D96F7`, subkey
+  `[E]` `0D407A90116F99E2`, uid `Jean-Pierre van der Schyff
+  <hello@digivas.io>` (the project address). Created 2026-12-16.
+  Two earlier keys exist in the ring and are **unused**: Key 1
+  (`CF0012E9FD3E82B7`, gmail uid) and Key 2 (`8A9B03043F94A775`, hello@
+  digivas.io). Key 2's passphrase was not recoverable, so a fresh key was
+  generated — nothing had been signed or published with it (zero Portal
+  deployments; its public key on the keyserver is inert and never signed
+  anything). **Note:** `SIGNING_KEY_ID` is the last 16 hex of the
+  *fingerprint* (`7F4244D6DD6D96F7`) — taking bytes 9–16 instead yields a
+  plausible-looking but wrong ID.
 - **Public key published** to `keyserver.ubuntu.com` (2026-12-16). `dirmngr` is
   broken in the lab proot (`gpgconf`: "Configuration file of component
   DirMngr is broken"), so the upload was done via
@@ -20,8 +26,11 @@ checklist is the exact sequence, in order.
 - **Portal token works** — `GET /api/v1/publisher/deployments` returns
   `HTTP 200 {"deployments": [], ...}` as of 2026-12-16. **Zero deployments have
   ever been uploaded**, so `v1.3.0-rc1` has definitely not been published.
-- **CI secrets: 2 of 5 set** (`OSSRH_USERNAME`, `OSSRH_PASSWORD`, 2026-12-16).
-  Remaining: `SIGNING_KEY_ID`, `SIGNING_PASSWORD`, `SIGNING_SECRET_KEY_RING_FILE`.
+- **CI secrets: 5 of 5 set** (2026-12-16): `OSSRH_USERNAME`, `OSSRH_PASSWORD`,
+  `SIGNING_KEY_ID` (Key 3 `7F4244D6DD6D96F7`), `SIGNING_PASSWORD`,
+  `SIGNING_SECRET_KEY_RING_FILE` (base64 of Key 3's armored secret key).
+  CI-simulated: fresh GNUPGHOME → import keyring → clear-sign with the stored
+  passphrase and key ID → `SIGN_OK`.
   Exporting the secret key headless requires the passphrase
   (`--pinentry-mode loopback`); without it the agent times out with no TTY.
 - **`publish-maven` never ran for `v1.3.0-rc1`** — the release was created via
@@ -41,20 +50,20 @@ checklist is the exact sequence, in order.
       used as the publish username/password pair. (Generated; token verified
       2026-12-16; stored as repo secrets `OSSRH_USERNAME` / `OSSRH_PASSWORD`.)
 - [x] GPG key for artifact signing, with the public key published to a keyserver
-      (`keyserver.ubuntu.com` via HTTP POST). Done 2026-12-16 — fingerprint
-      `9BDEB66A2EC2499A080694768A9B03043F94A775`.
+      (`keyserver.ubuntu.com` via HTTP POST). Done 2026-12-16 — Key 3
+      fingerprint `877921E34A216F784E4C8AE97F4244D6DD6D96F7`.
 
 ## 2. CI secrets (repo → Settings → Secrets → Actions)
 
-Status 2026-12-16: `OSSRH_USERNAME` and `OSSRH_PASSWORD` are set (on 2/5).
+Status 2026-12-16: all 5 set.
 
 | Secret | Value | Status 2026-12-16 |
 |--------|-------|--------------------|
 | `OSSRH_USERNAME` | Central Portal user token username | ✅ set |
 | `OSSRH_PASSWORD` | Central Portal user token password | ✅ set |
-| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) — use the **last 16 hex of the fingerprint** | `8A9B03043F94A775` (not yet set) |
-| `SIGNING_PASSWORD` | GPG key passphrase | not yet set |
-| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the secret keyring (`gpg --batch --pinentry-mode loopback --passphrase-file <file> --export-secret-keys --armor`) | not yet set |
+| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) — use the **last 16 hex of the fingerprint** | `7F4244D6DD6D96F7` ✅ set |
+| `SIGNING_PASSWORD` | GPG key passphrase | ✅ set |
+| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the secret keyring (`gpg --batch --pinentry-mode loopback --passphrase-file <file> --export-secret-keys --armor`) | ✅ set |
 
 Headless export note: `gpg --export-secret-keys` may route through the agent
 and time out with no TTY. Use `--pinentry-mode loopback --passphrase-file` and
