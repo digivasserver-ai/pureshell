@@ -3,6 +3,7 @@ name: Verify PureShell
 on:
   push:
     branches: [main]
+    tags: ['v*']   # tag pushes must match explicitly — branches filter alone excludes tags, which left publish-maven unreachable
   pull_request:
     branches: [main]
   workflow_dispatch:
