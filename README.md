@@ -58,14 +58,24 @@
 
 ### Gradle
 
-Not yet on Maven Central — the current coordinate is the release candidate
-(publish it locally first: `./gradlew :pureshell-sdk:publishReleasePublicationToMavenLocal`,
-then consume it exactly as an external embedder would):
+Available on Maven Central:
 
 ```gradle
-// settings.gradle.kts / build.gradle.kts repositories
-mavenLocal()  // until Maven Central publishing lands at GA
+// settings.gradle.kts / build.gradle.kts
+repositories {
+    mavenCentral()
+}
 implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
+```
+
+```kotlin
+// Initialize once per app lifecycle
+PureShell.init(context)
+
+// Run a command from a background thread (blocking APIs reject the main thread)
+val result = PureShell.run("ls -la /sdcard/Download")
+println("Exit: ${result.exitCode}")
+println("Output: ${result.stdout}")
 ```
 
 ```kotlin

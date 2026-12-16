@@ -24,8 +24,8 @@ checklist is the exact sequence, in order.
   `curl -X POST https://keyserver.ubuntu.com/pks/add --data-urlencode keytext@key.asc`
   and verified by querying the same keyserver afterwards.
 - **Portal token works** — `GET /api/v1/publisher/deployments` returns
-  `HTTP 200 {"deployments": [], ...}` as of 2026-12-16. **Zero deployments have
-  ever been uploaded**, so `v1.3.0-rc1` has definitely not been published.
+  `HTTP 200` with deployment `ebffbda0-65a4-408c-97bd-650e4d51e7f7` (Published,
+  namespace `io.github.digivasserver-ai`, `pureshell@1.3.0-rc1`).
 - **CI secrets: 5 of 5 set** (2026-12-16): `OSSRH_USERNAME`, `OSSRH_PASSWORD`,
   `SIGNING_KEY_ID=DD6D96F7` (short form), `SIGNING_PASSWORD`,
   `SIGNING_SECRET_KEY_RING_FILE` (base64 of Key 3's **binary** secret keyring —
@@ -45,14 +45,16 @@ checklist is the exact sequence, in order.
      (401d2f7).
   3. `SIGNING_KEY_ID` as 16-hex was rejected by Gradle → short 8-hex
      `DD6D96F7`; keyring must be the binary (non-armored) export.
-  Re-push the tag (`v1.3.0-rc1` → main HEAD) to trigger.
   (Note: `publish-maven` is a **job inside `verify.yml`**, not a workflow file.)
 - **Namespace `io.github.digivasserver-ai`** — GitHub-verified namespace
   (`io.github.<username>` is auto-verified by Central for GitHub accounts).
   No DNS TXT required; the GitHub account `digivasserver-ai` owns it.
   Previous namespace `com.digivas.pureshell` blocked on DNS verification for
-  `digivas.io` (key `eoddbjm6th`); switched 2026-12-16. First upload with new
-  namespace pending tag push.
+  `digivas.io` (key `eoddbjm6th`); switched 2026-12-16.
+- **PUBLISHED 2026-12-16** — deployment `ebffbda0-65a4-408c-97bd-650e4d51e7f7`
+  (state **Published**, namespace `io.github.digivasserver-ai`,
+  `pureshell@1.3.0-rc1`). Coordinate:
+  `io.github.digivasserver-ai:pureshell:1.3.0-rc1` on Maven Central.
 
 ## 1. One-time account setup
 
@@ -185,6 +187,8 @@ with the new token works; the signing key requirement is unchanged (GPG
    (artifacts on Central under the coordinate).
 4. Record the outcome: update `CHANGELOG.md` (add the release date), and the
    memory-repo session doc — *published* is a claim that needs its command.
+   **DONE 2026-12-16** — deployment `ebffbda0-65a4-408c-97bd-650e4d51e7f7`
+   published to Maven Central as `io.github.digivasserver-ai:pureshell:1.3.0-rc1`.
 
 ## 5. Known pre-GA items this checklist does not fix
 
