@@ -15,9 +15,9 @@ checklist is the exact sequence, in order.
   digivas.io). Key 2's passphrase was not recoverable, so a fresh key was
   generated — nothing had been signed or published with it (zero Portal
   deployments; its public key on the keyserver is inert and never signed
-  anything). **Note:** `SIGNING_KEY_ID` is the last 16 hex of the
-  *fingerprint* (`7F4244D6DD6D96F7`) — taking bytes 9–16 instead yields a
-  plausible-looking but wrong ID.
+  anything). **`SIGNING_KEY_ID` = short 8-hex ID `DD6D96F7`** — Gradle's
+  signing plugin rejects the 16-hex long form ("The key ID must be in a valid
+  form (eg 00B5050F or 0x00B5050F)"), observed on CI 2026-12-16.
 - **Public key published** to `keyserver.ubuntu.com` (2026-12-16). `dirmngr` is
   broken in the lab proot (`gpgconf`: "Configuration file of component
   DirMngr is broken"), so the upload was done via
@@ -27,16 +27,25 @@ checklist is the exact sequence, in order.
   `HTTP 200 {"deployments": [], ...}` as of 2026-12-16. **Zero deployments have
   ever been uploaded**, so `v1.3.0-rc1` has definitely not been published.
 - **CI secrets: 5 of 5 set** (2026-12-16): `OSSRH_USERNAME`, `OSSRH_PASSWORD`,
-  `SIGNING_KEY_ID` (Key 3 `7F4244D6DD6D96F7`), `SIGNING_PASSWORD`,
-  `SIGNING_SECRET_KEY_RING_FILE` (base64 of Key 3's armored secret key).
-  CI-simulated: fresh GNUPGHOME → import keyring → clear-sign with the stored
-  passphrase and key ID → `SIGN_OK`.
+  `SIGNING_KEY_ID=DD6D96F7` (short form), `SIGNING_PASSWORD`,
+  `SIGNING_SECRET_KEY_RING_FILE` (base64 of Key 3's **binary** secret keyring —
+  `gpg --export-secret-keys <KEYID>`, NOT `--armor`; Gradle fails on an
+  armored export: "Unable to read secret key from file").
+  Local Gradle `:pureshell-sdk:signReleasePublication` verified BUILD
+  SUCCESSFUL with short key ID + binary keyring (2026-12-16).
   Exporting the secret key headless requires the passphrase
   (`--pinentry-mode loopback`); without it the agent times out with no TTY.
-- **`publish-maven` never ran for `v1.3.0-rc1`** — the release was created via
-  the GitHub UI/API, which does **not** emit `push` events, so the tag-gated
-  job never triggered. Fix: delete + re-push `v1.3.0-rc1` on the same commit
-  (`d829697`) so a real push event fires the workflow. Awaiting owner approval.
+- **`publish-maven` runs on tag pushes now — three defects were found by
+  actually running it (2026-12-16):**
+  1. `on.push.branches: [main]` does not match tag pushes at all → added
+     `tags: ['v*']` (a04c239). Before that the job was unreachable.
+  2. `gpg --import` of the passphrase-protected secret key died headless on
+     the runner ("Inappropriate ioctl for device") → import with
+     `--batch --pinentry-mode loopback --passphrase "$SIGNING_PASSWORD"`
+     (401d2f7).
+  3. `SIGNING_KEY_ID` as 16-hex was rejected by Gradle → short 8-hex
+     `DD6D96F7`; keyring must be the binary (non-armored) export.
+  Re-push the tag (`v1.3.0-rc1` → main HEAD) to trigger.
   (Note: `publish-maven` is a **job inside `verify.yml`**, not a workflow file.)
 - **Namespace `com.digivas.pureshell`** — assumed, not yet positively confirmed
   in the Portal UI; the empty deployments list is consistent with either state.
@@ -61,9 +70,9 @@ Status 2026-12-16: all 5 set.
 |--------|-------|--------------------|
 | `OSSRH_USERNAME` | Central Portal user token username | ✅ set |
 | `OSSRH_PASSWORD` | Central Portal user token password | ✅ set |
-| `SIGNING_KEY_ID` | Long key ID (16 hex, as printed by `gpg --list-secret-keys --keyid-format LONG`) — use the **last 16 hex of the fingerprint** | `7F4244D6DD6D96F7` ✅ set |
+| `SIGNING_KEY_ID` | **short 8-hex key ID** (`0x` prefix optional) — Gradle rejects the 16-hex long form | `DD6D96F7` ✅ set |
 | `SIGNING_PASSWORD` | GPG key passphrase | ✅ set |
-| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the secret keyring (`gpg --batch --pinentry-mode loopback --passphrase-file <file> --export-secret-keys --armor`) | ✅ set |
+| `SIGNING_SECRET_KEY_RING_FILE` | base64 of the **binary** secret keyring (`gpg --batch --pinentry-mode loopback --passphrase-file <file> --export-secret-keys <KEYID>`; NOT `--armor`) | ✅ set |
 
 Headless export note: `gpg --export-secret-keys` may route through the agent
 and time out with no TTY. Use `--pinentry-mode loopback --passphrase-file` and
@@ -75,22 +84,25 @@ The CI `publish-maven` job decodes the keyring to `$RUNNER_TEMP/secring.gpg`
 The SDK build signs the publication **only when `signing.keyId` is present**,
 so local builds never require a keyring.
 
-## 2b. Pre-flight (before the tag push — catches the three classic failures)
+## 2b. Pre-flight (before the tag push — catches the classic failures)
 
 ```bash
-gpg --list-secret-keys --keyid-format LONG   # key exists; its 16-hex long ID = SIGNING_KEY_ID
-gpg --export-secret-keys --armor <KEYID> > /tmp/secring.asc   # SECRET keyring, not pubring
-base64 -w0 /tmp/secring.asc | wc -c          # ≈ the CI secret's length (sanity)
+gpg --list-secret-keys --keyid-format SHORT  # sec rsa4096/DD6D96F7 → short ID = SIGNING_KEY_ID
+gpg --export-secret-keys <KEYID> > /tmp/secring.gpg   # BINARY secret keyring, NOT --armor
+base64 -w0 /tmp/secring.gpg | wc -c          # ≈ the CI secret's length (sanity)
 echo test | gpg --clearsign --batch --pinentry-mode loopback \
   --passphrase "$SIGNING_PASSWORD" >/dev/null && echo SIGN_OK
+./gradlew :pureshell-sdk:signReleasePublication --no-daemon \
+  -Psigning.keyId=DD6D96F7 -Psigning.password="$SIGNING_PASSWORD" \
+  -Psigning.secretKeyRingFile=/tmp/secring.gpg   # must print BUILD SUCCESSFUL
 ```
 
-- `SIGNING_SECRET_KEY_RING_FILE` must decode to the **secret** keyring and be
-  referenced by an **absolute path** (`$RUNNER_TEMP/secring.gpg` in CI);
-  `~/.gnupg/secring.gpg` does not expand in a Gradle property.
-- `SIGNING_KEY_ID`: use the **long (16-hex) key ID** — the canonical value
-  everywhere in this doc (the signing plugin also accepts a full fingerprint,
-  but don't rely on short 8-hex IDs); the passphrase must match.
+- `SIGNING_SECRET_KEY_RING_FILE` must decode to the **binary secret** keyring
+  and be referenced by an **absolute path** (`$RUNNER_TEMP/secring.gpg` in
+  CI); `~/.gnupg/secring.gpg` does not expand in a Gradle property. An
+  armored (`--armor`) export fails with "Unable to read secret key from file".
+- `SIGNING_KEY_ID`: the **short 8-hex key ID** (e.g. `DD6D96F7`); Gradle
+  rejects the 16-hex long form. The passphrase must match.
 
 ## 2c. Upload route: OSSRH is dead — compatibility endpoint (wired) or Portal-native
 
