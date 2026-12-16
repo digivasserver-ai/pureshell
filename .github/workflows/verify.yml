@@ -213,7 +213,7 @@ jobs:
         # Publisher API style), Basic retry (Nexus deploy style) — same
         # Portal token pair either way. Runs only after a successful deploy.
         run: |
-          URL="https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
+          URL="https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/io.github.digivasserver-ai?publishingType=USER_MANAGED"
           TOKEN64=$(printf '%s' "$OSSRH_USERNAME:$OSSRH_PASSWORD" | base64 -w0)
           curl -fsS -X POST -H "Authorization: Bearer $TOKEN64" "$URL" \
             || curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST "$URL"
