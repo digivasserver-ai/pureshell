@@ -52,7 +52,7 @@ val javadocJar = tasks.register<Jar>("javadocJar") {
     from("src/main/java")
 }
 
-// Maven publication: com.digivas.pureshell:pureshell:1.3.0-rc1
+// Maven publication: io.github.digivasserver-ai:pureshell:1.3.0-rc1
 // Publish locally:  ./gradlew :pureshell-sdk:publishReleasePublicationToMavenLocal
 // Publish to Central staging (CI, on v* tags):
 //   :pureshell-sdk:publishReleasePublicationToSonatypeRepository
@@ -98,7 +98,7 @@ afterEvaluate {
     publishing {
         publications {
             create<MavenPublication>("release") {
-            groupId = "com.digivas.pureshell"
+            groupId = "io.github.digivasserver-ai"
             artifactId = "pureshell"
             version = "1.3.0-rc1"
             artifact(tasks.named("bundleReleaseAar"))

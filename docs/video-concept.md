@@ -8,7 +8,7 @@
 ### Hook (0-3s) — Pattern Interrupt
 ```
 [Black screen, terminal cursor blinking]
-$ implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+$ implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 
 [Cut to: Android app running, terminal opens, prompt appears]
 $ echo "Shell as a Capability"
@@ -35,7 +35,7 @@ Legal blocks it. Procurement blocks it. Your app ships without a shell."
 Voiceover: "PureShell. Not a terminal app. A shell capability you embed."
 
 [Demo montage — rapid cuts:]
-• Gradle: implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+• Gradle: implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 • Kotlin: PureShell.run("ls -la") → instant JSON result
 • HTTP API: curl -H "Bearer $TOKEN" localhost:8795/tool/shell
 • Dual mode toggle: Bundled (Apache-2.0) ↔ System (mksh/POSIX)

@@ -9,7 +9,7 @@ title: Getting Started — PureShell
 
 ### Gradle (Recommended)
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
 
 ### Direct APK

@@ -47,21 +47,21 @@ checklist is the exact sequence, in order.
      `DD6D96F7`; keyring must be the binary (non-armored) export.
   Re-push the tag (`v1.3.0-rc1` → main HEAD) to trigger.
   (Note: `publish-maven` is a **job inside `verify.yml`**, not a workflow file.)
-- **Namespace `com.digivas.pureshell` NOT VERIFIED — proved 2026-12-16.** The
-  first real upload attempt reached the staging endpoint and got HTTP 400:
-  `Failed to process request: File is not related to an authorized namespace`.
-  Owner action: central.sonatype.com → Namespaces → add `com.digivas.pureshell`
-  and verify it (DNS TXT on digivas.io). No deployment was created (list still
-  empty). Everything before this gate (CI trigger, GPG import, signing,
-  upload PUT) has now been exercised successfully up to this 400.
+- **Namespace `io.github.digivasserver-ai`** — GitHub-verified namespace
+  (`io.github.<username>` is auto-verified by Central for GitHub accounts).
+  No DNS TXT required; the GitHub account `digivasserver-ai` owns it.
+  Previous namespace `com.digivas.pureshell` blocked on DNS verification for
+  `digivas.io` (key `eoddbjm6th`); switched 2026-12-16. First upload with new
+  namespace pending tag push.
 
 ## 1. One-time account setup
 
-- [ ] Central Portal account with a verified namespace `com.digivas.pureshell`
-      (central.sonatype.com → "Add namespace" → prove ownership via the DNS/TXT
-      or repository check it offers). **BLOCKER (proved 2026-12-16):** upload
-      rejected HTTP 400 "File is not related to an authorized namespace" →
-      namespace must be added + verified before any upload succeeds.
+- [x] Central Portal account with a verified namespace `io.github.digivasserver-ai`
+      — GitHub-verified namespace (`io.github.<username>` is auto-verified by
+      Central for GitHub accounts). No DNS TXT required; the GitHub account
+      `digivasserver-ai` owns it. (Switched from `com.digivas.pureshell` on
+      2026-12-16; that namespace required DNS TXT on `digivas.io` which was not
+      controlled by the lab.)
 - [x] User Token (Central Portal → View Profile → **Generate User Token**) —
       used as the publish username/password pair. (Generated; token verified
       2026-12-16; stored as repo secrets `OSSRH_USERNAME` / `OSSRH_PASSWORD`.)
@@ -128,9 +128,9 @@ after the Gradle deploy, or the deployment never appears in the Portal:
 ```bash
 TOKEN64=$(printf '%s' "$OSSRH_USERNAME:$OSSRH_PASSWORD" | base64 -w0)
 curl -fsS -X POST -H "Authorization: Bearer $TOKEN64" \
-  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED" \
+  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/io.github.digivasserver-ai?publishingType=USER_MANAGED" \
   || curl -fsS -u "$OSSRH_USERNAME:$OSSRH_PASSWORD" -X POST \
-  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/com.digivas.pureshell?publishingType=USER_MANAGED"
+  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/io.github.digivasserver-ai?publishingType=USER_MANAGED"
 ```
 (Bearer form first, Basic retry — CI's handoff step does exactly this and
 runs only `if: success()` after the deploy step.)
@@ -139,10 +139,10 @@ runs only `if: success()` after the deploy step.)
 `USER_MANAGED` stops at VALIDATED for a manual Publish click in the Portal;
 drop the parameter/`AUTOMATIC` to publish immediately after validation.)
 The automated alternative is the `io.github.gradle-nexus.publish-plugin`
-(`nexusPublishing { packageGroup.set("com.digivas.pureshell") ... }` +
+(`nexusPublishing { packageGroup.set("io.github.digivasserver-ai") ... }` +
 `closeAndReleaseSonatypeStagingRepository`) — larger change, adopted only if
 the hand-rolled handoff proves flaky. Before the first publish, confirm in
-Central Portal that the `com.digivas.pureshell` namespace exists/verified and
+Central Portal that the `io.github.digivasserver-ai` namespace exists/verified and
 a User Token has been generated — if the namespace was auto-migrated, Route A
 with the new token works; the signing key requirement is unchanged (GPG
 `.asc` for AAR/POM/sources/javadoc) under either route.
@@ -178,7 +178,7 @@ with the new token works; the signing key requirement is unchanged (GPG
    (allow up to ~2h propagation; failed validations name the missing piece —
    usually a missing sources/javadoc artifact or an unverified signature).
 2. Verify resolvable from a clean Gradle cache:
-   `implementation("com.digivas.pureshell:pureshell:<version>")` with
+   `implementation("io.github.digivasserver-ai:pureshell:<version>")` with
    `mavenCentral()` (no `mavenLocal()`), then `./gradlew :sample:assembleDebug`
    in a scratch checkout — green build = the coordinate is real.
 3. Verify signatures: `gpg --verify pureshell-<version>.aar.asc pureshell-<version>.aar`

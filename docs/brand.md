@@ -147,7 +147,7 @@ PureShell.runScript("""
 > **"Add a shell to your app in 5 minutes. Apache-2.0. No root. No GPL. Just works."**
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin
@@ -190,7 +190,7 @@ PureShell.init(context)
 
 ## The One-Liner for Investors/Partners
 
-> **"PureShell is SQLite for shell: a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell with a local API. No root. No GPL. Just `implementation 'com.digivas.pureshell'`.**"
+> **"PureShell is SQLite for shell: a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell with a local API. No root. No GPL. Just `implementation 'io.github.digivasserver-ai'`.**"
 
 ## Next Steps to Make This Real
 

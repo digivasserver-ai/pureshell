@@ -65,7 +65,7 @@ then consume it exactly as an external embedder would):
 ```gradle
 // settings.gradle.kts / build.gradle.kts repositories
 mavenLocal()  // until Maven Central publishing lands at GA
-implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin

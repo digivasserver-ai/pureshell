@@ -5,7 +5,7 @@ title: Why PureShell — One-Pager
 
 # Why PureShell?
 
-**One sentence:** PureShell is **SQLite for shell** — a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell in-process. No root. No GPL. Just `implementation 'com.digivas.pureshell'`.
+**One sentence:** PureShell is **SQLite for shell** — a tiny, embeddable, Apache-2.0 capability that gives any Android app a real, programmable shell in-process. No root. No GPL. Just `implementation 'io.github.digivasserver-ai'`.
 
 ---
 
@@ -25,7 +25,7 @@ title: Why PureShell — One-Pager
 ## The Solution
 
 ```gradle
-implementation "com.digivas.pureshell:pureshell:1.3.0-rc1"
+implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
 
 ```kotlin
