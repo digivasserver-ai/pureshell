@@ -257,11 +257,11 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source (native sources live in app/src/main/c; built artifacts in the SDK)
 wc -l -c app/src/main/c/shell.c
-# 2197 lines / 77,384 bytes
+# 2381 lines / 84,011 bytes
 
 # Verify binary
 wc -c pureshell-sdk/src/main/assets/bin/sh
-# 53,688 bytes
+# 59,176 bytes
 
 # Verify ELF
 readelf -h pureshell-sdk/src/main/assets/bin/sh

@@ -7,10 +7,10 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
-EXPECTED_LINES=2197
-EXPECTED_SRC_BYTES=77384
-EXPECTED_BIN_BYTES=53688
-EXPECTED_ENTRY=0x2810
+EXPECTED_LINES=2381
+EXPECTED_SRC_BYTES=84011
+EXPECTED_BIN_BYTES=59176
+EXPECTED_ENTRY=0x2f48
 
 fail=0
 check() { # name actual expected
@@ -31,7 +31,8 @@ check "SDK entry point" "${ENTRY}" "${EXPECTED_ENTRY}"
 
 # Docs must state the same source byte count (comma or plain form).
 for f in README.md provenance/PROVENANCE-SHELL.md docs/index.md docs/compliance.md docs/getting-started.md docs/architecture.md; do
-  if grep -q '77,384\|77384' "$ROOT/$f"; then echo "OK   $f states 77384"; else echo "FAIL $f does not state 62453"; fail=1; fi
+  SRC_COMMA=$(printf '%s' "$EXPECTED_SRC_BYTES" | sed ':a;s/\B[0-9]\{3\}\b/,&/;ta')
+  if grep -q "$SRC_COMMA\|$EXPECTED_SRC_BYTES" "$ROOT/$f"; then echo "OK   $f states $EXPECTED_SRC_BYTES"; else echo "FAIL $f does not state $EXPECTED_SRC_BYTES"; fail=1; fi
   # Historical "4,841 -> 4,897" change notes are exempt; a bare stale
   # measurement statement is not.
   if grep '4,841\|4841\|4,897\|4897' "$ROOT/$f" | grep -qv '4,841 → 4,897\|4841 -> 4897'; then echo "FAIL $f still states stale 4841/4897"; fail=1; fi
@@ -44,11 +45,11 @@ done
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 12208 lib/arm64-v8a/libptyjni.so
-53132 assets/bin/x86/sh
-53688 assets/bin/arm64-v8a/sh
-53688 assets/bin/sh
-57172 assets/bin/armeabi-v7a/sh
-56792 assets/bin/x86_64/sh
+57748 assets/bin/x86/sh
+59176 assets/bin/arm64-v8a/sh
+59176 assets/bin/sh
+61780 assets/bin/armeabi-v7a/sh
+62376 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
@@ -310,7 +311,8 @@ for stale in '1173' '38,178' 'API 23' '13 failing' '/tool/shell' 'pureshell:1.2.
 done
 echo "OK   no superseded measurements/claims in current docs"
 for f in README.md docs/index.md docs/compliance.md docs/getting-started.md docs/why-pureshell.md; do
-  if grep -q '53,688\|53688' "$ROOT/$f"; then echo "OK   $f states binary size 53688"; else echo "FAIL $f does not state current binary size 53688"; fail=1; fi
+  BIN_COMMA=$(printf '%s' "$EXPECTED_BIN_BYTES" | sed ':a;s/\B[0-9]\{3\}\b/,&/;ta')
+  if grep -q "$BIN_COMMA\|$EXPECTED_BIN_BYTES" "$ROOT/$f"; then echo "OK   $f states binary size $EXPECTED_BIN_BYTES"; else echo "FAIL $f does not state current binary size $EXPECTED_BIN_BYTES"; fail=1; fi
 done
 # Hash pinning for committed prebuilts: size checks alone let a same-size
 # drift through (the arm64 .so differed between app/ and sdk/ at 11,832 vs
@@ -327,7 +329,7 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   check "libptyjni.so sha256 ($abi)" "$ACTUAL_SHA" "${EXPECTED_SO_SHA256[$abi]}"
 done
 ACTUAL_SH_SHA=$(sha256sum "$ROOT/pureshell-sdk/src/main/assets/bin/arm64-v8a/sh" | awk '{print $1}')
-check "arm64 sh sha256" "$ACTUAL_SH_SHA" "42d7d09cfa0e382b6359520133b29ed82fb0c3b8a0470a045934992698f46ac1"
+check "arm64 sh sha256" "$ACTUAL_SH_SHA" "8857e7a01371af0d1fddd98fc9dae2c9f4edaf5e435dab523bc0c8ea8ab91744"
 # Committed SDK shell binaries present for every ABI (canonical artifacts).
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   SSDK_BIN="$ROOT/pureshell-sdk/src/main/assets/bin/$abi/sh"

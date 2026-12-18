@@ -66,8 +66,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8795/health
 
 | Artifact | Size | Command |
 |----------|------|---------|
-| `shell.c` (source) | 2197 lines / 77,384 bytes | `wc -l -c app/src/main/c/shell.c` |
-| `assets/bin/sh` (binary, SDK committed) | 53,688 bytes | `wc -c pureshell-sdk/src/main/assets/bin/sh` |
+| `shell.c` (source) | 2381 lines / 84,011 bytes | `wc -l -c app/src/main/c/shell.c` |
+| `assets/bin/sh` (binary, SDK committed) | 59,176 bytes | `wc -c pureshell-sdk/src/main/assets/bin/sh` |
 | ELF header | ELF64 AArch64 PIE, entry 0x2810 | `readelf -h pureshell-sdk/src/main/assets/bin/sh` |
 | APK native binaries | 9 artifacts (4 ABI × libptyjni.so + 5 sh) | `unzip -l app-debug.apk \| grep -E '\.so$|bin/sh'` |
 | GPL scan | 0 matches | `unzip -l app-debug.apk \| grep -ci gpl` |

@@ -11,7 +11,8 @@
  * Supports: quoting, $VAR/$? expansion, $(( arithmetic )), $(...) and
  * backtick substitution, assignments, ; && || sequencing, pipelines,
  * and > >> < 2> 2>> redirection. Kernel/process tooling builtins:
- * uname, ps (via /proc), kill, sysctl. Not a full POSIX shell.
+ * uname, ps (via /proc), kill, sysctl, and the script builtins
+ * test/[ read shift true false wait exec eval export. Not a full POSIX shell.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -30,6 +31,7 @@
 #include <fnmatch.h>
 #include <sys/syscall.h>
 #include <sys/utsname.h>
+#include <sys/stat.h>
 
 #define MAX_LINE 4096
 #define MAX_ARGS 128
@@ -1062,14 +1064,196 @@ static int sh_trap(char **args) {
     return 0;
 }
 
+
+/* ---- capability builtins (2026-12-18) -----------------------------------
+ * test/[ read shift true false wait exec eval export. Each is deliberately
+ * small; anything unimplemented says so instead of guessing. */
+
+static int sh_true(char **args) { (void)args; return 0; }
+static int sh_false(char **args) { (void)args; return 1; }
+
+/* shift [N] - drop N positional parameters (default 1). */
+static int sh_shift(char **args) {
+    int n = (args[1] != NULL) ? atoi(args[1]) : 1;
+    if (n < 0) { fprintf(stderr, "shift: %s: bad count\n", args[1]); return 2; }
+    if (n > g_npos) n = g_npos;
+    for (int k = 1; k <= n; k++) { free(g_pos[k]); g_pos[k] = NULL; }
+    for (int k = n + 1; k <= g_npos; k++) g_pos[k - n] = g_pos[k];
+    for (int k = g_npos - n + 1; k <= 9; k++) g_pos[k] = NULL;
+    g_npos -= n;
+    return 0;
+}
+
+/* read [-r] [NAME...] - one line from stdin. The last NAME gets the rest of
+ * the line; with no NAME the line goes to REPLY. */
+static int sh_read(char **args) {
+    int raw = 0, i = 1;
+    if (args[i] && strcmp(args[i], "-r") == 0) { raw = 1; i++; }
+    char line[4096];
+    if (!fgets(line, sizeof(line), stdin)) return 1;
+    size_t len = strlen(line);
+    while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = '\0';
+    if (!raw) {
+        char *out = line, *in = line;
+        while (*in) {
+            if (*in == '\\' && in[1]) { in++; *out++ = *in++; }
+            else *out++ = *in++;
+        }
+        *out = '\0';
+    }
+    if (!args[i]) { return setenv("REPLY", line, 1) == 0 ? 0 : 1; }
+    /* Split on IFS whitespace; the final name swallows the remainder. */
+    char *rest = line;
+    for (int k = i; args[k]; k++) {
+        while (*rest == ' ' || *rest == '\t') rest++;
+        char *val;
+        if (args[k + 1] == NULL) {
+            val = rest;
+        } else {
+            char *sep = rest;
+            while (*sep && *sep != ' ' && *sep != '\t') sep++;
+            if (*sep) *sep++ = '\0';
+            val = rest;
+            rest = sep;
+        }
+        if (setenv(args[k], val, 1) != 0) return 1;
+        if (args[k + 1] == NULL) break;
+    }
+    return 0;
+}
+
+/* test / [ expression ] - file, string and integer primaries, !, ( ). */
+static int test_eval(char **a, int n);
+
+static int test_binary(const char *l, const char *op, const char *r) {
+    if (!strcmp(op, "=") || !strcmp(op, "==")) return strcmp(l, r) == 0;
+    if (!strcmp(op, "!=")) return strcmp(l, r) != 0;
+    if (!strcmp(op, "<")) return strcmp(l, r) < 0;
+    if (!strcmp(op, ">")) return strcmp(l, r) > 0;
+    long li = strtol(l, NULL, 10), ri = strtol(r, NULL, 10);
+    if (!strcmp(op, "-eq")) return li == ri;
+    if (!strcmp(op, "-ne")) return li != ri;
+    if (!strcmp(op, "-lt")) return li < ri;
+    if (!strcmp(op, "-le")) return li <= ri;
+    if (!strcmp(op, "-gt")) return li > ri;
+    if (!strcmp(op, "-ge")) return li >= ri;
+    fprintf(stderr, "test: %s: unknown operator\n", op);
+    return -1;
+}
+
+static int test_unary(const char *op, const char *arg) {
+    struct stat st;
+    if (!strcmp(op, "-e")) return stat(arg, &st) == 0;
+    if (!strcmp(op, "-f")) return stat(arg, &st) == 0 && S_ISREG(st.st_mode);
+    if (!strcmp(op, "-d")) return stat(arg, &st) == 0 && S_ISDIR(st.st_mode);
+    if (!strcmp(op, "-s")) return stat(arg, &st) == 0 && st.st_size > 0;
+    if (!strcmp(op, "-r")) return access(arg, R_OK) == 0;
+    if (!strcmp(op, "-w")) return access(arg, W_OK) == 0;
+    if (!strcmp(op, "-x")) return access(arg, X_OK) == 0;
+    if (!strcmp(op, "-z")) return arg[0] == '\0';
+    if (!strcmp(op, "-n")) return arg[0] != '\0';
+    fprintf(stderr, "test: %s: unknown operator\n", op);
+    return -1;
+}
+
+static int test_eval(char **a, int n) {
+    if (n == 0) return 0;
+    if (!strcmp(a[0], "!") && n > 1) {
+        int r = test_eval(a + 1, n - 1);
+        return r < 0 ? r : !r;
+    }
+    if (n >= 2 && !strcmp(a[0], "(") && !strcmp(a[n - 1], ")"))
+        return test_eval(a + 1, n - 2);
+    if (n == 1) return a[0][0] != '\0';
+    if (n == 2) return test_unary(a[0], a[1]);
+    if (n == 3) return test_binary(a[0], a[1], a[2]);
+    /* -a / -o chains, left to right (no precedence, like the classic). */
+    for (int i = 1; i < n - 1; i++) {
+        if (!strcmp(a[i], "-a") || !strcmp(a[i], "-o")) {
+            int l = test_eval(a, i);
+            int r = test_eval(a + i + 1, n - i - 1);
+            if (l < 0 || r < 0) return -1;
+            return a[i][1] == 'a' ? (l && r) : (l || r);
+        }
+    }
+    fprintf(stderr, "test: extra argument: %s\n", a[3]);
+    return -1;
+}
+
+static int sh_test(char **args) {
+    int argc = 0;
+    while (args[argc + 1]) argc++;
+    char **a = args + 1;
+    if (!strcmp(args[0], "[")) {
+        if (argc == 0 || strcmp(a[argc - 1], "]") != 0) {
+            fprintf(stderr, "[: missing ]\n");
+            return 2;
+        }
+        argc--;
+    }
+    int r = test_eval(a, argc);
+    return r < 0 ? 2 : (r ? 0 : 1);
+}
+
+static int sh_wait(char **args) {
+    int rc = 0, st;
+    if (args[1]) {
+        pid_t p = (pid_t)atoi(args[1]);
+        if (waitpid(p, &st, 0) >= 0) rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+    } else {
+        while (waitpid(-1, &st, 0) > 0) rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+    }
+    return rc;
+}
+
+static int sh_exec(char **args) {
+    if (!args[1]) return 0;
+    execvp(args[1], args + 1);
+    fprintf(stderr, "exec: %s: %s\n", args[1], strerror(errno));
+    return 127;
+}
+
+static int sh_eval(char **args) {
+    char buf[MAX_LINE * 2];
+    size_t len = 0;
+    buf[0] = '\0';
+    for (int i = 1; args[i]; i++) {
+        size_t l = strlen(args[i]);
+        if (len + l + 2 >= sizeof(buf)) { fprintf(stderr, "eval: command too long\n"); return 2; }
+        if (i > 1) buf[len++] = ' ';
+        memcpy(buf + len, args[i], l);
+        len += l;
+        buf[len] = '\0';
+    }
+    if (len == 0) return 0;
+    return run_statement(buf);
+}
+
+/* export NAME=value - variables already live in the process environment
+ * (assignment calls setenv), so this is mostly a compatibility spelling. */
+static int sh_export(char **args) {
+    int rc = 0;
+    for (int i = 1; args[i]; i++) {
+        char *eq = strchr(args[i], '=');
+        if (!eq) continue;
+        *eq = '\0';
+        if (setenv(args[i], eq + 1, 1) != 0) rc = 1;
+        *eq = '=';
+    }
+    return rc;
+}
+
 static const char *builtin_str[] = {
     "cd", "pwd", "exit", "uname", "ps", "kill", "sysctl", "unset", "set",
-    "break", "continue", "return", "trap"
+    "break", "continue", "return", "trap",
+    "test", "[", "read", "shift", "true", "false", "wait", "exec", "eval", "export"
 };
 
 static int (*builtin_func[])(char **) = {
     &sh_cd, &sh_pwd, &sh_exit, &sh_uname, &sh_ps, &sh_kill, &sh_sysctl,
-    &sh_unset, &sh_set, &sh_break, &sh_continue, &sh_return, &sh_trap
+    &sh_unset, &sh_set, &sh_break, &sh_continue, &sh_return, &sh_trap,
+    &sh_test, &sh_test, &sh_read, &sh_shift, &sh_true, &sh_false, &sh_wait,
+    &sh_exec, &sh_eval, &sh_export
 };
 
 static int find_builtin(const char *name) {
