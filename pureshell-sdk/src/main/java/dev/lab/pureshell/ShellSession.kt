@@ -48,8 +48,11 @@ class ShellSession(
         emu = TerminalEmulator(cols, rows)
         running = true
 
-        // -i was tried too (2026-12-13): identical silence, so -l vs -i is not the cause.
-        val args = arrayOf("-l")
+        // -l only for the SYSTEM shell. The bundled PureShell shell has no login
+        // flag: it treats "-l" as a script path, prints "-l: No such file or
+        // directory" and exits 127 (VERIFIED 2026-12-18 via run-as: the same shell
+        // runs a piped command fine with no args). -i was tried too (2026-12-13).
+        val args = if (shellPath != null) arrayOf("-l") else arrayOf<String>()
         val rc: Int
         if (shellPath != null) {
             // System shell (/system/bin/sh = mksh, MirOS licence): exec it directly and

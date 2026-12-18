@@ -3,6 +3,10 @@ package dev.lab.pureshell.deepsync
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import dev.lab.pureshell.ShellFloatService
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
@@ -61,6 +65,20 @@ class DashboardActivity : Activity() {
         setContentView(buildUi())
         // Start the sync service
         startService(Intent(this, SyncService::class.java))
+        // Re-arm the stationary shell button if the user left it on. Starting a
+        // foreground service from an Activity is allowed; boot-time start is not,
+        // so this is the honest recovery point after a reboot.
+        if (getSharedPreferences("deepsync_prefs", MODE_PRIVATE)
+                .getBoolean("float_button_on", false) &&
+            Settings.canDrawOverlays(this) && !ShellFloatService.isRunning(this)
+        ) {
+            val floatIntent = Intent(this, ShellFloatService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(floatIntent)
+            } else {
+                startService(floatIntent)
+            }
+        }
         // Begin polling
         handler.postDelayed(tick, 250)
     }
@@ -188,6 +206,46 @@ class DashboardActivity : Activity() {
             }
         }
         homeSection.addView(cmdBar)
+
+        // Stationary floating shell button (tap = call up terminal, long-press = hide).
+        // The overlay permission is user-granted; we only open the settings screen.
+        val floatToggle = Button(this@DashboardActivity).apply {
+            text = if (ShellFloatService.isRunning(this@DashboardActivity))
+                "Floating shell button: ON  (long-press it to hide)" else "Floating shell button: OFF"
+            textSize = 14f
+            setTextColor(0xFFF3F4F6.toInt())
+            background = rounded(0xFF12271C, 28f)
+            setPadding(20, 14, 20, 14)
+            setOnClickListener {
+                if (!Settings.canDrawOverlays(this@DashboardActivity)) {
+                    Toast.makeText(
+                        this@DashboardActivity,
+                        "Enable 'Display over other apps' for PureShell, then tap this again",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                    return@setOnClickListener
+                }
+                val svc = Intent(this@DashboardActivity, ShellFloatService::class.java)
+                if (ShellFloatService.isRunning(this@DashboardActivity)) {
+                    stopService(svc)
+                    text = "Floating shell button: OFF"
+                } else {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(svc)
+                    } else {
+                        startService(svc)
+                    }
+                    text = "Floating shell button: ON  (long-press it to hide)"
+                }
+            }
+        }
+        homeSection.addView(floatToggle)
 
         homeSection.addView(TextView(this).apply {
             text = "Quick access"; setTextColor(0xFFF3F4F6.toInt()); textSize = 17f

@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="af.shizuku.plus.permission.API_V23" />
 
@@ -36,6 +38,20 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Blue Line / launcher-search entry point: "Call up shell" opens the
+             terminal without going through the dashboard first. -->
+        <activity-alias
+            android:name=".ShellCallUpAlias"
+            android:targetActivity=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Digivas Coder Board · shell">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".deepsync.SettingsActivity"
             android:exported="false" />
@@ -48,6 +64,17 @@
             android:name=".deepsync.SyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Stationary floating >_ button: tap to call up the terminal. -->
+        <service
+            android:name=".ShellFloatService"
+            android:exported="false"
+            android:process=":float"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-invoked floating button that opens the local shell terminal" />
+        </service>
 
         <receiver
             android:name=".deepsync.BootReceiver"

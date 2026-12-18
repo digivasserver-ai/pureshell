@@ -127,6 +127,13 @@ class MainActivity : Activity(), TerminalView.Listener {
         startSession(if (mode == "system") "/system/bin/sh" else null)
         // Personal-UI entry: a task/snippet card launches us with a preset
         // command to type into the fresh PTY once the shell is up.
+        // Debug-only shortcut (ignored in release builds): opens the floating
+        // terminal without tapping, so the shell path can be tested over adb.
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable && intent?.getBooleanExtra("float_debug", false) == true) {
+            val svc = Intent(this, ShellFloatService::class.java).setAction(ShellFloatService.ACTION_SHOW)
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
+        }
         intent?.getStringExtra("preset_command")?.let { cmd ->
             Handler(Looper.getMainLooper()).postDelayed({
                 session?.input((cmd + "\n").toByteArray(Charsets.UTF_8))

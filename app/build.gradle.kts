@@ -11,8 +11,8 @@ android {
         applicationId = "com.digivas.deepsync.pureshell"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.3.0-rc1"
+        versionCode = 12
+        versionName = "1.4.0-float"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

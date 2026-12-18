@@ -66,7 +66,32 @@ class TerminalView @JvmOverloads constructor(
             EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
             EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         return object : BaseInputConnection(this, false) {
+            // Composing text is what modern IMEs (Gboard, KeliBoard) send on EVERY
+            // keystroke; only commitText arrives on space/enter. Ignoring it made the
+            // terminal look dead while the user typed: the characters sat in an
+            // invisible composing buffer. Forward the delta instead.
+            private var composing = ""
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                val t = text?.toString() ?: return true
+                if (t.startsWith(composing)) {
+                    val delta = t.substring(composing.length)
+                    if (delta.isNotEmpty()) listener?.onInput(delta.toByteArray(Charsets.UTF_8))
+                } else {
+                    // The IME rewrote the word: erase what we already sent, type the new one.
+                    repeat(composing.length) { listener?.onInput(byteArrayOf(0x7f)) }
+                    if (t.isNotEmpty()) listener?.onInput(t.toByteArray(Charsets.UTF_8))
+                }
+                composing = t
+                return true
+            }
+            override fun finishComposingText(): Boolean {
+                composing = ""
+                return true
+            }
+            override fun sendKeyEvent(event: KeyEvent): Boolean =
+                this@TerminalView.dispatchKeyEvent(event)
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                composing = ""
                 if (ctrlLatched && text != null && text.length == 1) {
                     val ctrl = KeyEncoder.encodeCtrlLetter(text[0])
                     ctrlLatched = false
@@ -76,6 +101,10 @@ class TerminalView @JvmOverloads constructor(
                     }
                 }
                 if (text != null) listener?.onInput(text.toString().toByteArray(Charsets.UTF_8))
+                return true
+            }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+                repeat(beforeLength) { listener?.onInput(byteArrayOf(0x7f)) }
                 return true
             }
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
