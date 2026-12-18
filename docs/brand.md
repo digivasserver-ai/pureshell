@@ -174,7 +174,7 @@ PureShell.init(context)
 4. **Tiny** (~2197 lines shell, ~12KB JNI) → Minimal attack surface, auditable
 5. **PTY-based** → Real shell semantics, not toy REPL
 6. **Android-native** → Uses `/system/bin/linker64`, Bionic libc, SELinux-compatible
-7. **Patent Protected** → Patent pending (Digivas Connect), Apache-2.0 patent grant
+7. **Patent application in preparation** (not yet filed; no application number) — Apache-2.0 §3 patent grant (Digivas Connect)
 
 ## The Narrative Arc
 
