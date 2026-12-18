@@ -65,8 +65,8 @@ echo "OK   no stale '2 native libs' claim (checked above)"
 
 # Status claims guard — prevent reintroduction of false patent status
 # (manual sweep converted to permanent gate; this catches what grep caught this turn)
-if grep -rn 'filed 2026\|Provisionals filed\|priority date set\|PATENT PENDING' \
-     "$ROOT/README.md" "$ROOT/docs/" "$ROOT/provenance/" "$ROOT/app/src/main/c/" 2>/dev/null | grep -v 'not yet filed' | grep -v 'in preparation'; then
+if grep -rni 'filed 2026\|provisionals filed\|provisional filed\|priority date set\|patent pending\|patent protected\|patent application filed' \
+     "$ROOT/README.md" "$ROOT/docs/" "$ROOT/provenance/" "$ROOT/app/src/main/c/" 2>/dev/null | grep -v 'not yet filed' | grep -v 'in preparation' | grep -v 'not claimed' | grep -v 'no application number' | grep -v 'have not been filed' | grep -v 'has not been filed' | grep -v 'to be filed'; then
   echo "DRIFT: false patent status claim reintroduced"; fail=1
 fi
 
