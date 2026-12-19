@@ -28,10 +28,26 @@ trap '' 36
 #     convention (dash/bash: rc 2, command not executed) so the failure line
 #     documents the defect. This case stays RED until shell.c quote handling is
 #     fixed — deferred by design; batch 0 changes the harness only.
+#  4b. batch 2 (2026-12-19) FIXED the shell: an unterminated quote at EOF is
+#     now a loud syntax error — stderr message + status 2 + statement not
+#     executed. Reference parity verified the same day: dash 0.5.13.6 prints
+#     "Syntax error: Unterminated quoted string" (rc 2), bash prints
+#     "unexpected EOF while looking for matching" (rc 2); neither executes.
+#     The expectation moved WITH the behavior (fa5b20d lesson: table and
+#     artifact move together): it now encodes the exact stderr+stdout merged
+#     message + RC=2, and two sibling cases cover double-quote and backtick.
+#     Case count 30 -> 32. Known edge NOT in scope (batch 3 candidate): an
+#     unterminated quote nested inside $(...) — the outer tokenizer's paren
+#     matcher IS quote-aware, so the unclosed quote hides the closing paren;
+#     the construct is never executed and expand_word emits the quote-stripped
+#     raw text with status 0. Verified 2026-12-19: `echo $(echo 'oops)` ->
+#     stdout "$(echo oops)", RC=0 (dash: stderr syntax error, RC=2, nothing
+#     executed). stdout+status diverge from dash there; top-level quotes do not.
 #  5. Failure reports dump the FULL od -An -c of expected and got (previously
 #     head -1 truncated long outputs, hiding exactly the evidence #4 needed).
 #
-# Case count: 30 (25 batch-0 + 5 batch-1 signal-trap cases, 2026-12-19).
+# Case count: 32 (25 batch-0 + 5 batch-1 signal-trap + 2 batch-2 quote cases;
+# the batch-0 syntax-error case was re-encoded in batch 2 — see note 4b).
 # Gate note: tools/verify_measurements.sh counts the
 # run.py case table (18 cases, floor >= 18) — this file is not gate-counted.
 SHELL_BIN="${1:-/system/bin/sh}"
@@ -113,7 +129,9 @@ check "backtick"        "echo \`echo inner\`"       "inner"
 # syntax / error cases. syntax-error encodes the POSIX convention (dash control:
 # rc 2, stderr syntax error, nothing executed); it stays RED while shell.c
 # silently completes unterminated quotes at EOF (genuine defect, see header #4).
-check "syntax-error"    "echo 'unterminated"        ""     2
+check "syntax-error"    "echo 'unterminated"        "pureshell: syntax error: unterminated single quote"     2
+check "syntax-error-dq" 'echo "unterminated'        "pureshell: syntax error: unterminated double quote"     2
+check "syntax-error-bq" 'echo `unterminated'        "pureshell: syntax error: unterminated backtick quote"   2
 check "empty-line"      ""                          ""
 
 # signal traps (batch 1, 2026-12-19): deferred execution at statement

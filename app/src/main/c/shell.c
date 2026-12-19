@@ -122,6 +122,18 @@ static void unsupported(const char *what, const char *detail) {
     g_last_status = 2;
 }
 
+/* Unterminated quote at EOF (batch 2, 2026-12-19): a POSIX syntax error.
+ * Fail loudly like `unsupported': stderr + status 2, and the statement is
+ * NOT executed. Reference parity verified the same day: dash 0.5.13.6 and
+ * bash both print an stderr message and exit 2 without executing. The
+ * tokenizer reports the quote character through its uq out-parameter;
+ * execute_line()/run_statement() turn it into this error. */
+static void syntax_unterminated_quote(int q) {
+    const char *what = (q == '\'') ? "single" : (q == '"') ? "double" : "backtick";
+    fprintf(stderr, "pureshell: syntax error: unterminated %s quote\n", what);
+    g_last_status = 2;
+}
+
 static void arith_skip_spaces(void) {
     while (g_arith_s[g_arith_i] && isspace((unsigned char)g_arith_s[g_arith_i])) g_arith_i++;
 }
@@ -595,9 +607,16 @@ static char *heredoc_body(const char *s, int body_start, const char *delim, int 
     return sb_finish(&sb);
 }
 
-static TokenVec tokenize(const char *s) {
+/* uq (out, may be NULL): set to the quote character (\' " or `) when the
+ * input ends inside a quoted span (batch 2, 2026-12-19). The quote scans
+ * stop at NUL, so the word/outer loops then drain to EOF naturally and the
+ * partial token set is returned — callers that EXECUTE must treat uq != 0
+ * as a syntax error (execute_line/run_statement do; collect_statement, which
+ * only asks the balance question, ignores it). */
+static TokenVec tokenize(const char *s, int *uq) {
     TokenVec tv = {0};
     int i = 0;
+    if (uq) *uq = 0;
     /* Pending heredocs whose bodies start at the next newline. */
     char *hd_delims[8];
     int hd_strip[8];
@@ -681,6 +700,7 @@ static TokenVec tokenize(const char *s) {
                 sb_putc(&word, s[i++]);
                 while (s[i] && s[i] != '\'') sb_putc(&word, s[i++]);
                 if (s[i] == '\'') sb_putc(&word, s[i++]);
+                else if (uq) *uq = '\'';  /* EOF inside quotes: syntax error (batch 2) */
                 continue;
             }
             if (ch == '"') {
@@ -690,6 +710,7 @@ static TokenVec tokenize(const char *s) {
                     sb_putc(&word, s[i++]);
                 }
                 if (s[i] == '"') sb_putc(&word, s[i++]);
+                else if (uq) *uq = '"';  /* EOF inside quotes: syntax error (batch 2) */
                 continue;
             }
             if (ch == '`') {
@@ -699,6 +720,7 @@ static TokenVec tokenize(const char *s) {
                     sb_putc(&word, s[i++]);
                 }
                 if (s[i] == '`') sb_putc(&word, s[i++]);
+                else if (uq) *uq = '`';  /* EOF inside backticks: syntax error (batch 2) */
                 continue;
             }
             if (ch == '$' && s[i + 1] == '(') {
@@ -1942,7 +1964,13 @@ static int strip_negation(Pipeline *p) {
 }
 
 static int execute_line(const char *line) {
-    TokenVec tv = tokenize(line);
+    int uq = 0;
+    TokenVec tv = tokenize(line, &uq);
+    if (uq) {  /* batch 2: unterminated quote — nothing on this line executes */
+        free_tokens(&tv);
+        syntax_unterminated_quote(uq);
+        return 2;
+    }
     if (tv.n == 0) {
         free_tokens(&tv);
         return g_last_status;
@@ -2252,8 +2280,10 @@ static int try_define_func(const char *text, TokenVec *tv, int *end_tok) {
 /* Top-level entry for one statement: compound forms, function definitions,
  * and (falling through) the ordinary pipeline path in execute_line(). */
 static int run_statement(const char *text) {
-    TokenVec tv = tokenize(text);
+    int uq = 0;
+    TokenVec tv = tokenize(text, &uq);
     int rc;
+    if (uq) { free_tokens(&tv); syntax_unterminated_quote(uq); return 2; }  /* batch 2 */
     if (tv.n == 0) { free_tokens(&tv); return g_last_status; }
     /* Compound after ';' (e.g. `i=0; while ...`): execute the prefix as an
      * ordinary line, then recurse on the suffix starting at the compound.
@@ -2443,7 +2473,11 @@ static char *collect_statement(char *first) {
     free(first);
     for (;;) {
         char *buf = sb_finish(&sb);
-        TokenVec tv = tokenize(buf);
+        int uq = 0;
+        /* uq deliberately ignored here: this pass only answers the
+         * balance/heredoc question. An unterminated quote is reported when
+         * the collected statement reaches run_statement()/execute_line(). */
+        TokenVec tv = tokenize(buf, &uq);
         int bal = compound_balance(&tv);
         int pend = heredoc_pending(buf, &tv);
         free_tokens(&tv);

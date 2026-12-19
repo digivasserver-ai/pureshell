@@ -49,9 +49,9 @@ Every claim on this page links to the artifact behind it. These rows are re-esta
 | Evidence | State | Artifact |
 |---|---|---|
 | License & no-GPL provenance | Apache-2.0; the shell source carries no third-party copyright headers or copied identifiers | [provenance/PROVENANCE-SHELL.md](provenance/PROVENANCE-SHELL.md) · [docs/compliance.md](docs/compliance.md) |
-| Shell conformance | 29/30 host harness (sole red = a documented defect, red by design) · differential 26/26 vs dash | [conformance/](conformance) |
-| On-device | 10/10 trap suite on SM-S721B (Android 17) against the committed arm64 binary (2026-12-19) | provenance record, commit `693bb95` |
-| Build traceability | fingerprint-verified toolchain — pre-batch-1 source reproduces the committed Dec-18 arm64 binary byte-identically (full sha256 + `cmp`). Traceable; reproducibility is NOT claimed | [provenance/PROVENANCE-SHELL.md](provenance/PROVENANCE-SHELL.md) |
+| Shell conformance | 32/32 host harness (incl. 3 unterminated-quote syntax-error cases) · differential 27/27 vs dash | [conformance/](conformance) |
+| On-device | 11/11 batch-2 quote suite + 10/10 batch-1 trap suite on SM-S721B (Android 17) against the committed arm64 binary (2026-12-19) | provenance record, commits `693bb95` + batch 2 |
+| Build traceability | fingerprint-verified toolchain — pre-batch-2 source reproduces all four committed batch-1 binaries byte-identically (sha256 + `cmp`; the reproducibility roadmap's Phase-2 rebuild criterion, met for the bundled shell). Independent third-party rebuild still outstanding | [provenance/PROVENANCE-SHELL.md](provenance/PROVENANCE-SHELL.md) |
 | Measurement gates | docs, binaries, hashes and entry points must agree in the same commit | `tools/verify_measurements.sh` · `tools/verify_reproducible.sh` · CI Verification badge |
 | Security | threat model, verified controls, named residual risks, private reporting | [SECURITY.md](SECURITY.md) · [docs/security.md](docs/security.md) |
 
@@ -272,11 +272,11 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source (native sources live in app/src/main/c; built artifacts in the SDK)
 wc -l -c app/src/main/c/shell.c
-# 2507 lines / 89,241 bytes
+# 2541 lines / 91,187 bytes
 
 # Verify binary
 wc -c pureshell-sdk/src/main/assets/bin/sh
-# 61,536 bytes
+# 61,920 bytes
 
 # Verify ELF
 readelf -h pureshell-sdk/src/main/assets/bin/sh

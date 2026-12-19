@@ -7,10 +7,10 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
-EXPECTED_LINES=2507
-EXPECTED_SRC_BYTES=89241
-EXPECTED_BIN_BYTES=61536
-EXPECTED_ENTRY=0x3150
+EXPECTED_LINES=2541
+EXPECTED_SRC_BYTES=91187
+EXPECTED_BIN_BYTES=61920
+EXPECTED_ENTRY=0x3198
 
 fail=0
 check() { # name actual expected
@@ -45,11 +45,11 @@ done
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 12208 lib/arm64-v8a/libptyjni.so
-60028 assets/bin/x86/sh
-61536 assets/bin/arm64-v8a/sh
-61536 assets/bin/sh
-64796 assets/bin/armeabi-v7a/sh
-64896 assets/bin/x86_64/sh
+60508 assets/bin/x86/sh
+61920 assets/bin/arm64-v8a/sh
+61920 assets/bin/sh
+65308 assets/bin/armeabi-v7a/sh
+65344 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
@@ -329,7 +329,7 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   check "libptyjni.so sha256 ($abi)" "$ACTUAL_SHA" "${EXPECTED_SO_SHA256[$abi]}"
 done
 ACTUAL_SH_SHA=$(sha256sum "$ROOT/pureshell-sdk/src/main/assets/bin/arm64-v8a/sh" | awk '{print $1}')
-check "arm64 sh sha256" "$ACTUAL_SH_SHA" "2bd1cb79187c0c116e6623c71296ff7520807cf7340a348e0b65d4ebffd28196"
+check "arm64 sh sha256" "$ACTUAL_SH_SHA" "441cf907141170ab3707ea5bb46f3b8d677f9c16d3b3caff9aff884e8f8aeb22"
 # Committed SDK shell binaries present for every ABI (canonical artifacts).
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   SSDK_BIN="$ROOT/pureshell-sdk/src/main/assets/bin/$abi/sh"

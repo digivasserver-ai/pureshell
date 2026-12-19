@@ -10,9 +10,12 @@ signal-36 mitigation: retry a case up to 3x if the process died with 164 or
 produced no output at all.
 
 Baseline: dash 0.5.13.6 (aarch64, openSUSE Tumbleweed proot host; /bin/sh).
-Result: 24/24 MATCH. Remaining POSIX gaps beyond this battery: job
-control, trap signals other than EXIT, no read builtin, heredoc body
-expansion follows word rules (quote processing approximated).
+Result: 27/27 MATCH (2026-12-19, batch 2 added the unterminated-quote
+parity case — both shells execute nothing and report on stderr; this
+battery compares stdout). Remaining POSIX gaps beyond this battery: job
+control, trap signals outside the batch-1 supported set, heredoc body
+expansion follows word rules (quote processing approximated), and an
+unterminated quote nested inside $(...) (run.sh note 4b).
 """
 import subprocess, sys, os
 
@@ -47,6 +50,7 @@ CASES = [
     ("pipeline-status", "false | true; echo $?"),
     ("and-after-false","false; true && echo ok"),
     ("trap-exit",      "trap 'echo t' EXIT; echo body"),
+    ("unterminated-quote", "echo 'unterminated"),
 ]
 
 def run(shell, src):

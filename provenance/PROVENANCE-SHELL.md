@@ -24,6 +24,66 @@
   state. The batch-1 record below says on-device NOT performed: true at commit time; this bullet
   closes the gap post-commit. On-device coverage is the trap semantics only; the host suites remain
   the full evidence (conformance 29/30, differential 26/26).
+- Rebuild record (2026-12-19) - batch 2 unterminated-quote syntax error, hashes for the audit trail:
+  Fix: input ending inside ' " or ` is now a POSIX-style syntax error -
+  `pureshell: syntax error: unterminated <single|double|backtick> quote` on stderr,
+  status 2, and the statement is NOT executed (before: the quote was silently
+  completed at EOF and the command EXECUTED - the one red in the batch-0/1
+  harness, red by design). Reference parity verified the same day: dash 0.5.13.6
+  prints "Syntax error: Unterminated quoted string" (rc 2), bash prints
+  "unexpected EOF while looking for matching" (rc 2); neither executes.
+  Mechanism: tokenize() reports the quote char through a uq out-param (the quote
+  scans stop at NUL, so the loops drain to EOF naturally); execute_line() and
+  run_statement() turn it into the loud error; collect_statement() ignores it
+  (that pass only answers the balance/heredoc question). Known edge (batch-3
+  candidate, verified 2026-12-19, run.sh note 4b): an unterminated quote nested
+  inside $(...) - the paren matcher is quote-aware, so the construct is never
+  executed and expand_word emits the quote-stripped raw text with status 0
+  (`echo $(echo 'oops)` -> stdout "$(echo oops)", RC=0; dash: rc 2, nothing
+  executed). Top-level quotes do not diverge.
+  Fingerprint proof (pre-batch-2 -> batch-1): the source at the commit before
+  this fix (2507 lines / 89,241 bytes) rebuilt with the same fingerprinted
+  toolchain reproduces ALL FOUR committed batch-1 binaries byte-identically -
+  arm64 2bd1cb79... (cmp clean), armv7 8b4ef56a..., x86 7a3dd216...,
+  x86_64 c5408d8f.... This extends batch 1's arm64-only proof to every ABI and
+  meets docs/REPRODUCIBILITY.md Phase 2's rebuild criterion for the bundled
+  shell ("rebuild each supported ABI from the recorded inputs; compare against
+  the recorded SHA-256 hashes" - zero differences). Same author, same machine:
+  an independent third-party rebuild is still outstanding.
+  Batch-2 binaries (source now **2541 lines / 91,187 bytes**), same fingerprinted
+  toolchain (wrapper clang 21.1.8 via the NDK r29 path, LLD 21.1.8, sysroot
+  29.0.14206865, target android23, -O2 -ffile-prefix-map=<root>=.
+  -fmacro-prefix-map=<root>=. -Wl,--build-id=none):
+  arm64-v8a/sh sha256 `441cf907141170ab3707ea5bb46f3b8d677f9c16d3b3caff9aff884e8f8aeb22` (61,920 B, entry 0x3198) ·
+  armeabi-v7a/sh `4c5c0c3ad9f2f72ceb5b8d562d97675f9d7c686b6c0b95f8aa2f7010c72fedb8` (65,308 B) ·
+  x86/sh `c9d2692bcd7e0cc93533fe0d3c9b8125c5646a76f5ad982e0b7d60805f8db78e` (60,508 B) ·
+  x86_64/sh `a5596860254b5ecb9fdbb885e93165b521e67a787f32f64662ecde9b0c210833` (65,344 B) ·
+  assets/bin/sh = the arm64 hash (canonical copy).
+  Size deltas vs batch-1: arm64 +384 · armv7 +512 · x86 +480 · x86_64 +448 bytes.
+  libptyjni.so: all four ABIs rebuilt by the same script and byte-identical to
+  the committed prebuilts (8dbf3a44... / 16bf68c8... / cd3b087a... / 47532c7b...)
+  - ptyjni.c untouched, rebuild deterministic.
+  Functional evidence: host-compiled conformance 32/32 (30 -> 32: the
+  syntax-error expectation re-encoded to the fixed behavior + syntax-error-dq +
+  syntax-error-bq added); differential vs dash 27/27 MATCH (unterminated-quote
+  parity case added); both suites ALSO run against the committed arm64 binary
+  itself (it executes under proot via the Android linker): 32/32 + 27/27.
+  On-device execution (2026-12-19, r12s / SM-S721B, Android 17): the committed
+  arm64 batch-2 binary (sha256 441cf907... verified ON-DEVICE via sha256sum
+  before running) was pushed to /data/local/tmp/ps_b2 and ran an 11-case suite
+  under the device /system/bin/sh - 11/11 PASS: basic echo; closed single and
+  double quotes; escaped double quote; unterminated single/double/backtick
+  (all three: loud stderr message + RC=2 + nothing executed);
+  error-status-then-continue (RC=2 propagates to the next marker, shell keeps
+  running); INT trap regression (T/after ordering intact); KILL rejection
+  (status 2); -c one-shot status propagation (rc=2). Probe files removed in
+  the same shell invocation - cleanup verified (no ps_b2 residue in
+  /data/local/tmp). devscope authorised the state-class action before the
+  push.
+  The debug APK is rebuilt from these binaries in the same commit (the inventory
+  table moves with it - fa5b20d lesson: table and artifact move together); the
+  hosted release APK (docs/apks, 1.3.0-rc1, 858,827 B) still contains the
+  batch-1 binaries - a release rebuild is a separate, owner-gated step.
 - Rebuild record (2026-12-19) - batch 1 signal traps (trap beyond EXIT), hashes for the audit trail:
   toolchain FINGERPRINT-VERIFIED: wrapper clang `21.1.8` (aarch64 native, via the NDK r29 prebuilt
   path) + `LLD 21.1.8` + NDK r29 sysroot `29.0.14206865`, target `android23`, flags

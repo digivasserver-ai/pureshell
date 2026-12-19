@@ -29,7 +29,7 @@ title: Compliance & Provenance — PureShell
 
 | File | Lines | Bytes | Command |
 |------|-------|-------|---------|
-| `shell.c` | 2507 | 89,241 | `wc -l -c` |
+| `shell.c` | 2541 | 91,187 | `wc -l -c` |
 | `ptyjni.c` | ~400 | ~12 KB | `wc -l -c` |
 | `PtyNative.kt` | ~200 | ~8 KB | `wc -l -c` |
 
@@ -37,7 +37,7 @@ title: Compliance & Provenance — PureShell
 
 | Artifact | Size | Type | Verification |
 |----------|------|------|--------------|
-| `assets/bin/sh` (arm64-v8a) | 61,536 bytes | ELF64 AArch64 PIE | `readelf -h` |
+| `assets/bin/sh` (arm64-v8a) | 61,920 bytes | ELF64 AArch64 PIE | `readelf -h` |
 | `lib/arm64-v8a/libptyjni.so` | 12,208 bytes | ELF64 AArch64 | `file` |
 
 Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + name):
@@ -48,12 +48,12 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
-| 61536 | `assets/bin/sh` (arm64-v8a, SDK committed) |
-| 64796 | `assets/bin/armeabi-v7a/sh` |
-| 60028 | `assets/bin/x86/sh` |
-| 64896 | `assets/bin/x86_64/sh` |
+| 61920 | `assets/bin/sh` (arm64-v8a, SDK committed) |
+| 65308 | `assets/bin/armeabi-v7a/sh` |
+| 60508 | `assets/bin/x86/sh` |
+| 65344 | `assets/bin/x86_64/sh` |
 
-Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 77,384 bytes / 2197 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 53,688 bytes, entry 0x2810). Source and binary measurements are different files' numbers and are not expected to move together. → 84,011 bytes / 2381 lines (capability builtins 2026-12-18: test/[, read, shift, true, false, wait, exec, eval, export; SDK binaries rebuilt the same day: arm64 59,176 bytes entry 0x2f48, armv7 61,780, x86 57,748, x86_64 62,376). That rebuild used the NDK r29 sysroot with the native aarch64 clang 21, because the pinned clang 22 host toolchain cannot run on this aarch64 machine; it is therefore NOT a bit-reproducible rebuild of the 2026-12-14 binaries. → 89,241 bytes / 2507 lines (batch 1 signal traps 2026-12-19: trap beyond EXIT, deferred model; SDK binaries rebuilt the same day with the fingerprint-verified toolchain - the pre-batch-1 source reproduces the 2026-12-18 arm64 binary byte-identically: arm64 61,536 bytes entry 0x3150, armv7 64,796, x86 60,028, x86_64 64,896; host conformance 29/30, differential 26/26).
+Note on 2026-12-13 measurements: `shell.c` source grew 4,841 → 4,897 bytes (patent-header wording; compiled binary unchanged at 10,256 bytes then, because comment text is not emitted) → 8,034 bytes (Ctrl-D reader; binary 11,144) → 30,084 bytes / 929 lines (parser rewrite: quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection; binary 25,216) → 62,453 bytes / 1173 lines (kernel tooling builtins: uname/ps/kill/sysctl; binary 32,136). → 77,384 bytes / 2197 lines (compound statements: if/while/for/functions/break/continue/return, positional parameters; committed SDK binary rebuilt 2026-12-14: 53,688 bytes, entry 0x2810). Source and binary measurements are different files' numbers and are not expected to move together. → 84,011 bytes / 2381 lines (capability builtins 2026-12-18: test/[, read, shift, true, false, wait, exec, eval, export; SDK binaries rebuilt the same day: arm64 59,176 bytes entry 0x2f48, armv7 61,780, x86 57,748, x86_64 62,376). That rebuild used the NDK r29 sysroot with the native aarch64 clang 21, because the pinned clang 22 host toolchain cannot run on this aarch64 machine; it is therefore NOT a bit-reproducible rebuild of the 2026-12-14 binaries. → 89,241 bytes / 2507 lines (batch 1 signal traps 2026-12-19: trap beyond EXIT, deferred model; SDK binaries rebuilt the same day with the fingerprint-verified toolchain - the pre-batch-1 source reproduces the 2026-12-18 arm64 binary byte-identically: arm64 61,536 bytes entry 0x3150, armv7 64,796, x86 60,028, x86_64 64,896; host conformance 29/30, differential 26/26). → 91,187 bytes / 2541 lines (batch 2 unterminated-quote fix 2026-12-19: an EOF inside ' " or ` is now a loud syntax error - stderr + status 2 + statement not executed, dash/bash parity verified; SDK binaries rebuilt with the same fingerprinted toolchain - the pre-batch-2 source reproduces ALL FOUR committed batch-1 binaries byte-identically (Phase-2 rebuild criterion for the shell): arm64 61,920 bytes entry 0x3198, armv7 65,308, x86 60,508, x86_64 65,344; libptyjni.so unchanged; host conformance 32/32, differential 27/27).
 
 ### ELF Header
 ```
@@ -119,19 +119,19 @@ Interpreter:     /system/bin/linker64
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 2507 89241
+# 2541 91187
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 61536
+# 61920
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# ELF64, AArch64, DYN, entry 0x2810, interpreter /system/bin/linker64
+# ELF64, AArch64, DYN, entry 0x3198, interpreter /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (61536/61536/64796/60028/64896)
+# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (61920/61920/65308/60508/65344)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl

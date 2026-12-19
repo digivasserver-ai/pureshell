@@ -17,9 +17,9 @@ The distinction it exists to keep:
 |---|---|
 | Binary provenance (toolchain + hashes) | Documented (VERIFIED in PROVENANCE-SHELL.md) |
 | Four-ABI integrity hashes | Recorded |
-| Host conformance harness | 18/25 (unchanged by the 2026-12-18 capability builtins) |
-| Reproducible builds | NOT established |
-| Independent rebuild verification | NOT done |
+| Host conformance harness | run.sh 32/32 + run.py 18/18 + differential 27/27 (2026-12-19, batch 2) |
+| Reproducible builds | ESTABLISHED for the bundled shell (all four ABIs) and libptyjni.so (all four): rebuilding from the recorded inputs reproduces the recorded hashes byte-identically on this host, zero differences (2026-12-19, batch-2 fingerprint proof; same author, same machine). The APK as a whole is NOT claimed. |
+| Independent rebuild verification | NOT done (third-party rebuild outstanding - the one Phase-2 step this lab cannot perform on itself) |
 
 Known blocker: the pinned clang 22 host toolchain is an x86_64 binary and
 cannot execute on this aarch64 machine. The 2026-12-18 rebuild therefore used
@@ -47,6 +47,15 @@ against the 2026-12-14 binaries.
 - Fix unintended behavioural differences.
 - Document intentional divergences from mksh explicitly.
 - Expand automated regression coverage.
+
+Progress (2026-12-19, batches 0+2): the original seven mismatches were all
+investigated - six were harness artifacts (corrected in batch 0, baseline
+preserved in conformance/BASELINE-20261219.txt) and one was a genuine shell
+defect (unterminated quote at EOF executing instead of failing; fixed in
+batch 2). Harness now 32 cases at 32/32; differential vs dash 27/27.
+Intentional divergences documented where they exist (e.g. trap `$?`
+restoration follows the bash convention, not dash - PROVENANCE-SHELL.md
+batch-1 record; the nested `$(...)` quote edge - run.sh note 4b).
 
 ## Rule for every phase
 
