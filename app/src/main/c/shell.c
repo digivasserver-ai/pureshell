@@ -45,6 +45,23 @@ static int g_npos = 0;
 /* EXIT trap action string (`trap 'cmd' EXIT`), run once at shell exit */
 static char *g_trap_exit = NULL;
 
+/* Signal traps (2026-12-19): deferred model. The handler only raises a flag;
+ * the action runs at the next statement boundary inside execute_line(), and
+ * again at the top of shell_loop() / before the exit trap. Supported set:
+ * HUP INT QUIT TERM USR1 USR2 PIPE ALRM. EXIT/0 stays on g_trap_exit
+ * (unchanged). KILL/STOP cannot be trapped (kernel); the error signals ILL
+ * ABRT BUS FPE SEGV TRAP are rejected loudly (shell policy: fail loudly,
+ * never guess). `trap '' SIG` ignores (SIG_IGN - children inherit the ignore
+ * through exec, per POSIX); `trap - SIG` restores the shell's startup
+ * disposition (SIGINT: ignored, the Ctrl-C design; everything else: SIG_DFL).
+ * A signal arriving during a command substitution waits for that construct. */
+#define TRAP_SLOT_COUNT 8
+static const int g_trap_slots[TRAP_SLOT_COUNT] = {
+    SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGUSR1, SIGUSR2, SIGPIPE, SIGALRM
+};
+static char *g_trap_action[TRAP_SLOT_COUNT];
+static volatile sig_atomic_t g_trap_pending[TRAP_SLOT_COUNT];
+
 /* loop/function control flags: break/continue are consumed by the nearest
  * loop; return is consumed by the innermost function call. */
 static int g_break = 0;
@@ -1040,12 +1057,102 @@ static int sh_return(char **args) {
     return g_return_status;
 }
 
-/* trap 'ACTION' SIGNAL — only EXIT/0 is implemented (runs once at shell exit
- * via run_exit_trap). Other signals fail loudly for now. `trap - EXIT` clears. */
+/* ---- signal trap machinery (2026-12-19) ----------------------------------
+ * Deferred model: the handler is async-signal-safe (sets a flag only); the
+ * action executes between statements. See the globals comment for the exact
+ * semantics and the supported/unsupported signal sets. */
+
+static int trap_slot(int sig) {
+    for (int i = 0; i < TRAP_SLOT_COUNT; i++)
+        if (g_trap_slots[i] == sig) return i;
+    return -1;
+}
+
+static void trap_handler(int sig) {
+    int i = trap_slot(sig);
+    if (i >= 0) g_trap_pending[i] = 1;
+}
+
+static const char *sig_name(int sig) {
+    for (size_t k = 0; k < sizeof(signal_names) / sizeof(signal_names[0]); k++)
+        if (signal_names[k].sig == sig) return signal_names[k].name;
+    return "?";
+}
+
+static void set_trap_signal(int sig, const char *action) {
+    int i = trap_slot(sig);
+    if (i < 0) return;
+    free(g_trap_action[i]);
+    g_trap_action[i] = action ? xstrdup_range(action, strlen(action)) : NULL;
+    if (!action) {
+        /* trap - SIG: back to the shell's startup disposition */
+        signal(sig, (sig == SIGINT) ? SIG_IGN : SIG_DFL);
+        return;
+    }
+    if (action[0] == '\0') { signal(sig, SIG_IGN); return; }  /* trap '' SIG */
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = trap_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;  /* no SA_RESTART: interrupted syscalls return EINTR */
+    sigaction(sig, &sa, NULL);
+}
+
+static void run_pending_traps(void) {
+    for (int i = 0; i < TRAP_SLOT_COUNT; i++) {
+        if (!g_trap_pending[i]) continue;
+        g_trap_pending[i] = 0;
+        if (g_trap_action[i]) {
+            /* The action sees the triggering status; afterwards $? is restored
+             * to its pre-trap value (bash convention - dash instead exposes
+             * the trap's own status; documented deviation). The restore also
+             * keeps && / || sequencing decisions on the original status. */
+            int saved = g_last_status;
+            execute_line(g_trap_action[i]);
+            g_last_status = saved;
+        }
+    }
+}
+
+static void list_traps(void) {
+    for (int i = 0; i < TRAP_SLOT_COUNT; i++)
+        if (g_trap_action[i])
+            printf("trap -- '%s' %s\n", g_trap_action[i], sig_name(g_trap_slots[i]));
+    if (g_trap_exit) printf("trap -- '%s' EXIT\n", g_trap_exit);
+}
+
+/* trap - set, reset and list signal actions (extended beyond EXIT 2026-12-19).
+ *   trap                    list the traps in effect
+ *   trap 'action' SIG ...   set; action '' ignores the signal
+ *   trap - SIG ...          reset to the shell's startup disposition
+ * EXIT/0 keeps the existing g_trap_exit path. Signals: EXIT|0 or anything
+ * parse_signal knows (name with optional SIG prefix, or number). KILL/STOP
+ * cannot be trapped; ILL ABRT BUS FPE SEGV TRAP are rejected loudly.
+ * Unsupported input fails loudly (status 2), never silently. */
 static int sh_trap(char **args) {
     if (!args[1]) {
-        fprintf(stderr, "pureshell: trap: usage: trap 'action' EXIT\n");
-        return 2;
+        list_traps();
+        return 0;
+    }
+    if (strcmp(args[1], "-") == 0) {
+        if (!args[2]) {
+            fprintf(stderr, "pureshell: trap: usage: trap - SIG...\n");
+            return 2;
+        }
+        for (int i = 2; args[i]; i++) {
+            if (strcmp(args[i], "EXIT") == 0 || strcmp(args[i], "0") == 0) {
+                free(g_trap_exit);
+                g_trap_exit = NULL;
+                continue;
+            }
+            int sig = parse_signal(args[i]);
+            if (sig < 0 || trap_slot(sig) < 0) {
+                fprintf(stderr, "pureshell: trap: unsupported signal: %s\n", args[i]);
+                return 2;
+            }
+            set_trap_signal(sig, NULL);
+        }
+        return 0;
     }
     if (!args[2]) {
         unsupported("trap without signal", args[1]);
@@ -1054,12 +1161,20 @@ static int sh_trap(char **args) {
     for (int i = 2; args[i]; i++) {
         if (strcmp(args[i], "EXIT") == 0 || strcmp(args[i], "0") == 0) {
             free(g_trap_exit);
-            g_trap_exit = (strcmp(args[1], "-") == 0)
-                ? NULL : xstrdup_range(args[1], strlen(args[1]));
-        } else {
+            g_trap_exit = xstrdup_range(args[1], strlen(args[1]));
+            continue;
+        }
+        int sig = parse_signal(args[i]);
+        if (sig < 0) {
             unsupported("trap signal", args[i]);
             return 2;
         }
+        if (sig == SIGKILL || sig == SIGSTOP || sig == SIGILL || sig == SIGABRT ||
+            sig == SIGBUS || sig == SIGFPE || sig == SIGSEGV || sig == SIGTRAP) {
+            fprintf(stderr, "pureshell: trap: signal %s cannot be trapped here\n", args[i]);
+            return 2;
+        }
+        set_trap_signal(sig, args[1]);
     }
     return 0;
 }
@@ -1197,11 +1312,18 @@ static int sh_test(char **args) {
 
 static int sh_wait(char **args) {
     int rc = 0, st;
+    pid_t r;
     if (args[1]) {
         pid_t p = (pid_t)atoi(args[1]);
-        if (waitpid(p, &st, 0) >= 0) rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        /* retry on EINTR: a trapped signal may interrupt the wait (2026-12-19) */
+        do { r = waitpid(p, &st, 0); } while (r < 0 && errno == EINTR);
+        if (r >= 0) rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
     } else {
-        while (waitpid(-1, &st, 0) > 0) rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        for (;;) {
+            r = waitpid(-1, &st, 0);
+            if (r < 0) { if (errno == EINTR) continue; break; }
+            rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        }
     }
     return rc;
 }
@@ -1843,6 +1965,7 @@ static int execute_line(const char *line) {
                 g_last_status = exec_pipeline(&seq.v[i].pipe);
                 if (negated) g_last_status = (g_last_status == 0) ? 1 : 0;
             }
+            run_pending_traps();  /* deferred signal traps run between statements (2026-12-19) */
         }
     }
     int rc = g_last_status;
@@ -2352,6 +2475,7 @@ static void shell_loop(void) {
         char *stmt = collect_statement(line);
         run_statement(stmt);
         free(stmt);
+        run_pending_traps();  /* signals that arrived during read_line fire here */
         if (g_returning) g_returning = 0;  /* stray return outside a function */
     }
 }
@@ -2363,6 +2487,7 @@ int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "-c") == 0) {
         signal(SIGINT, SIG_IGN);
         int rc = run_statement(argv[2]);
+        run_pending_traps();
         run_exit_trap();
         return rc;
     }
@@ -2376,6 +2501,7 @@ int main(int argc, char **argv) {
         fclose(f);
     }
     shell_loop();
+    run_pending_traps();
     run_exit_trap();
     return g_last_status;
 }

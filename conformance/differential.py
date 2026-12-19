@@ -21,6 +21,8 @@ PS = os.environ.get("PS_SHELL", "/root/pureshell/pureshell-sdk/src/main/assets/b
 DASH = "/bin/sh"
 
 CASES = [
+    ("trap-int",         "trap 'echo T' INT; kill -INT $$; echo after"),
+    ("trap-ignore-usr2", "trap '' USR2; kill -USR2 $$; echo ignored"),
     ("if-else",        "if true; then echo t; else echo f; fi"),
     ("for",            "for i in a b; do echo $i; done"),
     ("while",          "i=0; while [ $i -lt 2 ]; do echo $i; i=$((i+1)); done"),

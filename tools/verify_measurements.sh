@@ -7,10 +7,10 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$ROOT/app/src/main/c" ] || ROOT=/root/pureshell
-EXPECTED_LINES=2381
-EXPECTED_SRC_BYTES=84011
-EXPECTED_BIN_BYTES=59176
-EXPECTED_ENTRY=0x2f48
+EXPECTED_LINES=2507
+EXPECTED_SRC_BYTES=89241
+EXPECTED_BIN_BYTES=61536
+EXPECTED_ENTRY=0x3150
 
 fail=0
 check() { # name actual expected
@@ -329,7 +329,7 @@ for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   check "libptyjni.so sha256 ($abi)" "$ACTUAL_SHA" "${EXPECTED_SO_SHA256[$abi]}"
 done
 ACTUAL_SH_SHA=$(sha256sum "$ROOT/pureshell-sdk/src/main/assets/bin/arm64-v8a/sh" | awk '{print $1}')
-check "arm64 sh sha256" "$ACTUAL_SH_SHA" "8857e7a01371af0d1fddd98fc9dae2c9f4edaf5e435dab523bc0c8ea8ab91744"
+check "arm64 sh sha256" "$ACTUAL_SH_SHA" "2bd1cb79187c0c116e6623c71296ff7520807cf7340a348e0b65d4ebffd28196"
 # Committed SDK shell binaries present for every ABI (canonical artifacts).
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
   SSDK_BIN="$ROOT/pureshell-sdk/src/main/assets/bin/$abi/sh"

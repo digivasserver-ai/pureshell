@@ -14,6 +14,49 @@
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
 - Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes; and the 2026-12-13 parser rewrite (quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection) grew source to 30,084 bytes / 929 lines and the binary to 25,216 bytes, passing the 18-case conformance harness 18/18 (host-compiled); a follow-up added kernel/process tooling builtins (uname, ps via /proc, kill, sysctl), taking source to 62,453 bytes / 1173 lines and the binary to 32,136 bytes. Current measurements above are after all steps.
 - Kernel-tooling milestone (2026-12-13, commit `a14e0fe4db1c8cf17e8267d004d818ac89b5949a`): added `uname`/`ps` (via `/proc`)/`kill`/`sysctl` builtins; `shell.c` **1,173 lines / 62,453 bytes**; arm64 `assets/bin/sh` **32,136 bytes**, entry **0x1d20**. Verified: host harness still 18/18; on-device `uname` → Linux / `6.1.162-android14-11` / `aarch64`, `ps` lists kernel threads, `sysctl -n net.ipv4.ip_forward` → `0`. `kernel.*` sysctl keys are SELinux-denied on this build and the builtin surfaces that error — it never fabricates a fallback value. Gate assertions for builtin presence, no-hardcoded-kernel-keys, and harness-count floor live in `tools/verify_measurements.sh`.
+- Rebuild record (2026-12-19) - batch 1 signal traps (trap beyond EXIT), hashes for the audit trail:
+  toolchain FINGERPRINT-VERIFIED: wrapper clang `21.1.8` (aarch64 native, via the NDK r29 prebuilt
+  path) + `LLD 21.1.8` + NDK r29 sysroot `29.0.14206865`, target `android23`, flags
+  `-O2 -ffile-prefix-map=<root>=. -fmacro-prefix-map=<root>=. -Wl,--build-id=none`.
+  Fingerprint proof: the PRE-batch-1 source (2381 lines / 84,011 bytes, the state at fef9669)
+  rebuilt with these flags reproduces the committed 2026-12-18 arm64 binary BYTE-IDENTICALLY -
+  full sha256 `8857e7a01371af0d1fddd98fc9dae2c9f4edaf5e435dab523bc0c8ea8ab91744` on both sides,
+  `cmp` clean. That is a reproduction of the OLD binary from OLD source - it establishes
+  toolchain+flags identity for the rebuild below; it is NOT a claim about the new binaries.
+  Batch-1 binaries (source now **2507 lines / 89,241 bytes**), same fingerprinted toolchain:
+  arm64-v8a/sh sha256 `2bd1cb79187c0c116e6623c71296ff7520807cf7340a348e0b65d4ebffd28196` (61,536 B, entry 0x3150) ·
+  armeabi-v7a/sh `8b4ef56affa034f5ee921bac5f5a9d57fef1a51e779cb4d8df70383671e547a9` (64,796 B) ·
+  x86/sh `7a3dd216b2e8820951fdbdb67a970588cfe59c52e7edd8253a8d8dc79f8b67fa` (60,028 B) ·
+  x86_64/sh `c5408d8feb08c231b50754ab01546061ea9de347f15bac31d6b15d0d31944338` (64,896 B) ·
+  assets/bin/sh = the arm64 hash (canonical copy, cmp-verified identical).
+  Size deltas vs 2026-12-18: arm64 +2,360 · armv7 +3,016 · x86 +2,280 · x86_64 +2,520 bytes.
+  Trap semantics (batch 1): deferred model - the handler only sets a flag; actions run at
+  statement boundaries inside execute_line(), at the top of shell_loop(), and before the exit
+  trap. Supported: HUP INT QUIT TERM USR1 USR2 PIPE ALRM + EXIT/0 (unchanged path); names
+  (optional SIG prefix) and numbers accepted. `trap '' SIG` ignores (children inherit the
+  ignore through exec, per POSIX); `trap - SIG` restores the shell's startup disposition -
+  SIGINT back to IGNORED (the shell's Ctrl-C design), others SIG_DFL; `trap` with no args
+  lists. UNSUPPORTED, fail loudly with status 2: KILL/STOP (kernel - cannot be trapped) and
+  ILL ABRT BUS FPE SEGV TRAP (error signals - not a supported shell use). $? semantics: the
+  action sees the triggering status; afterwards $? is RESTORED to its pre-trap value (bash
+  convention; dash instead exposes the trap's own status - documented deviation; restoration
+  also keeps && / || sequencing decisions on the original status). Child isolation:
+  reset_child_signals() still forces INT/QUIT to SIG_DFL in children (verified: child
+  self-kill rc=130 even under `trap '' INT`); exec resets handlers. Waits: wait_status (foreground)
+  and capture_command already retried EINTR; sh_wait hardened with EINTR retries (2026-12-19);
+  a signal during a command substitution fires at the boundary after it completes.
+  Functional evidence (host-compiled, cc -O2): conformance 29/30 - the single red is the
+  documented genuine defect (unterminated quote at EOF executes with rc=0; dash control: rc=2,
+  nothing executed); differential vs dash 26/26 MATCH including 2 new trap cases. Eight-gate
+  verification: registration, execution, reset-to-IGN, EXIT compatibility, child isolation,
+  $? preservation, deferred execution (foreground + command-substitution waits), regression.
+  On-device execution of the new Android binaries: NOT performed in this batch (host evidence +
+  fingerprinted rebuild only).
+  These hashes pin WHAT shipped; they do not make the build reproducible and this batch claims
+  no reproducibility - only that the documented toolchain+flags reproduce the PREVIOUS committed
+  binary byte-for-byte. The debug APK (app-debug.apk) still contains the 2026-12-18 binaries;
+  its inventory table in tools/verify_measurements.sh is APK-scoped and deliberately unchanged;
+  an APK/release rebuild is a separate, owner-gated step.
 - Rebuild record (2026-12-18) - hashes for the audit trail, functional evidence beside them:
   toolchain `clang 21.1.8` (aarch64 native) + `LLD 21.1.8` + NDK r29 sysroot `29.0.14206865`,
   target `android23`, `-O2 -fPIE -pie`.

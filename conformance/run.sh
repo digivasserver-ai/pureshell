@@ -31,7 +31,8 @@ trap '' 36
 #  5. Failure reports dump the FULL od -An -c of expected and got (previously
 #     head -1 truncated long outputs, hiding exactly the evidence #4 needed).
 #
-# Case count: 25 (unchanged). Gate note: tools/verify_measurements.sh counts the
+# Case count: 30 (25 batch-0 + 5 batch-1 signal-trap cases, 2026-12-19).
+# Gate note: tools/verify_measurements.sh counts the
 # run.py case table (18 cases, floor >= 18) — this file is not gate-counted.
 SHELL_BIN="${1:-/system/bin/sh}"
 LABEL="${2:-$(basename "$SHELL_BIN")}"
@@ -45,13 +46,14 @@ pass=0; fail=0
 declare -a failures
 
 check() {
-  local name="$1" input="$2" expected="$3" exp_rc="${4:-0}" mode="${5:-marker}"
+  local name="$1" input="$2" expected="$3" exp_rc="${4:-0}" mode="${5:-marker}" exp_out="${6-__unset__}"
   local out expect_full
   if [ "$mode" = "exit" ]; then
-    # no marker: the process exit status IS the measurement
+    # no marker: the process exit status IS the measurement; optional 6th arg
+    # checks output too (batch 1: the EXIT trap fires when no marker can run)
     out=$("$SHELL_BIN" 2>&1 <<< "$input")
     local rc=$?
-    if [ "$rc" = "$exp_rc" ]; then
+    if [ "$rc" = "$exp_rc" ] && { [ "$exp_out" = "__unset__" ] || [ "$out" = "$exp_out" ]; }; then
       pass=$((pass+1))
     else
       fail=$((fail+1))
@@ -113,6 +115,15 @@ check "backtick"        "echo \`echo inner\`"       "inner"
 # silently completes unterminated quotes at EOF (genuine defect, see header #4).
 check "syntax-error"    "echo 'unterminated"        ""     2
 check "empty-line"      ""                          ""
+
+# signal traps (batch 1, 2026-12-19): deferred execution at statement
+# boundaries; $$ expands to the shell's own pid (verified in double quotes).
+check "trap-execute-int"      "trap 'echo T' INT; kill -INT \$\$; echo after"  "T
+after"
+check "trap-ignore-usr2"      "trap '' USR2; kill -USR2 \$\$; echo ignored"    "ignored"
+check "trap-exit-preserved"   "trap 'echo E' EXIT; exit 0" "" 0 exit "E"
+check "trap-unsupported-kill" "trap 'x' KILL" "pureshell: trap: signal KILL cannot be trapped here" 2
+check "trap-status-preserved" "true; trap 'false' INT; kill -INT \$\$; echo st=\$?" "st=0"
 
 printf '%s\n' "== $LABEL ($SHELL_BIN) =="
 printf 'PASS=%s FAIL=%s TOTAL=%s\n' "$pass" "$fail" "$((pass+fail))"

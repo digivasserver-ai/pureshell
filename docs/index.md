@@ -79,8 +79,8 @@ val response = client.get("http://localhost:8795/health",
 
 | Artifact | Size | Verification |
 |----------|------|--------------|
-| `shell.c` | 2381 lines / 84,011 bytes | `wc -l -c` |
-| `assets/bin/sh` | 59,176 bytes | ELF64 AArch64 PIE |
+| `shell.c` | 2507 lines / 89,241 bytes | `wc -l -c` |
+| `assets/bin/sh` | 61,536 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` (arm64-v8a) | 12,208 bytes | PTY/JNI bridge |
 | APK (signed release) | 830 KB | `unzip -l` = no GPL |
 
