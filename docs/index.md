@@ -84,7 +84,7 @@ val response = client.get("http://localhost:8795/health",
 | `shell.c` | 2563 lines / 92,534 bytes | `wc -l -c` |
 | `assets/bin/sh` | 62,328 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` (arm64-v8a) | 12,208 bytes | PTY/JNI bridge |
-| APK (release) | 859 KB | measured 2026-12-19 (858,827 B); `unzip -l` = no GPL |
+| APK (release) | 859 KB | measured 2026-12-19 (858,827 B); `unzip -l` = no GPL; carries the batch-1 shell binaries — a release rebuild is a separate owner-gated step (provenance record) |
 
 [View Verification Commands →](getting-started.md#verification)
 
@@ -93,8 +93,8 @@ val response = client.get("http://localhost:8795/health",
 | Evidence | State | Artifact |
 |---|---|---|
 | Shell conformance | 34/34 host harness (incl. 3 quote + 2 command-substitution syntax-error cases) · differential 29/29 vs dash | [conformance/](https://github.com/digivasserver-ai/pureshell/tree/main/conformance) |
-| On-device | 11/11 batch-2 quote suite + 10/10 batch-1 trap suite on SM-S721B (Android 17) against the committed arm64 binary | [provenance record](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
-| Build traceability | fingerprint-verified toolchain — pre-batch-2 source reproduces all four committed batch-1 binaries byte-identically (Phase-2 rebuild criterion, met for the bundled shell). Independent third-party rebuild still outstanding | [PROVENANCE-SHELL.md](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
+| On-device | 14/14 batch-3 cmdsub suite + 11/11 batch-2 quote suite + 10/10 batch-1 trap suite on SM-S721B (Android 17) against the committed arm64 binary | [provenance record](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
+| Build traceability | fingerprint-verified toolchain — pre-batch-2 source reproduces all four committed batch-1 binaries byte-identically (Phase-2 rebuild criterion, met for the bundled shell); re-confirmed per batch — pre-batch-3 source reproduces the batch-2 arm64 byte-identically. Independent third-party rebuild still outstanding | [PROVENANCE-SHELL.md](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
 | Measurement gates | docs, binaries, APK inventory, hashes and entry points must agree in the same commit | [verify.yml](https://github.com/digivasserver-ai/pureshell/blob/main/.github/workflows/verify.yml) |
 | Security | threat model, verified controls, named residual risks | [SECURITY.md](https://github.com/digivasserver-ai/pureshell/blob/main/SECURITY.md) · [security.md](security.md) |
 
