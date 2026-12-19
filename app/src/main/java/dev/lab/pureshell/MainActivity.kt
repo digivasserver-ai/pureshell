@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.util.Log
 import android.view.inputmethod.InputMethodManager
 
 class MainActivity : Activity(), TerminalView.Listener {
@@ -138,6 +139,22 @@ class MainActivity : Activity(), TerminalView.Listener {
             Handler(Looper.getMainLooper()).postDelayed({
                 session?.input((cmd + "\n").toByteArray(Charsets.UTF_8))
             }, 900)
+        }
+        // Debug-only in-process PE-loader probe (batch-3 line, 2026-12-19):
+        // answers whether untrusted_app allows the loader's anonymous exec
+        // mmap. External binaries cannot probe this (untrusted_app cannot exec
+        // app_data_file — measured rc 126, domain-pinned), hence JNI.
+        // Usage: am start --es pe_debug /data/data/<pkg>/files/ps_pe/hello.exe
+        // Result: logcat tag "PeDebug" (pe_run / exit / err + kotlin_side line).
+        if (debuggable) intent?.getStringExtra("pe_debug")?.let { pePath ->
+            Thread {
+                try {
+                    val res = NativePeLoader.runFileNative(pePath)
+                    Log.i("PeDebug", "kotlin_side: pe_run=${res[0]} exit=${res[1]}")
+                } catch (t: Throwable) {
+                    Log.e("PeDebug", "kotlin_side: loader threw", t)
+                }
+            }.start()
         }
     }
 

@@ -284,7 +284,7 @@ readelf -h pureshell-sdk/src/main/assets/bin/sh
 
 # Verify APK contents
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 9 artifacts: 4× libptyjni.so + 5× sh
+# 10 artifacts: 4× libptyjni.so + 1× libpejni.so + 5× sh
 
 # Verify no GPL
 unzip -l app-debug.apk | grep -ci gpl

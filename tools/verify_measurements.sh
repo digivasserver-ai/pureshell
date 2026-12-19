@@ -41,20 +41,22 @@ done
 # Native inventory: every size+name in the APK must match the expected set.
 # Note: Shell binaries come from pureshell-sdk module (committed, tracked in git).
 # The app module copies these binaries, so APK contains SDK's binaries.
-# 9 artifacts: 4 .so + 5 sh (arm64-v8a/sh is a duplicate of sh, both in SDK)
+# 10 artifacts: 4x libptyjni.so + 1x libpejni.so (app jniLibs, batch-3 PE
+# probe, arm64-only) + 5 sh (arm64-v8a/sh is a duplicate of sh, both in SDK)
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 12208 lib/arm64-v8a/libptyjni.so
+8752 lib/arm64-v8a/libpejni.so
 60508 assets/bin/x86/sh
 61920 assets/bin/arm64-v8a/sh
 61920 assets/bin/sh
 65308 assets/bin/armeabi-v7a/sh
 65344 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
-ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
+ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|libpejni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
 if [ "$ACTUAL_INVENTORY" = "$EXPECTED_SORTED" ]; then
-  echo "OK   APK native inventory (9 artifacts, sizes+names)"
+  echo "OK   APK native inventory (10 artifacts, sizes+names)"
 else
   echo "FAIL APK native inventory mismatch:"; diff <(printf '%s\n' "$EXPECTED_SORTED") <(printf '%s\n' "$ACTUAL_INVENTORY") || true
   fail=1

@@ -48,6 +48,7 @@ Full native inventory in the universal APK (`unzip -l app-debug.apk`, size + nam
 | 10456 | `lib/armeabi-v7a/libptyjni.so` |
 | 9500 | `lib/x86/libptyjni.so` |
 | 11512 | `lib/x86_64/libptyjni.so` |
+| 8752 | `lib/arm64-v8a/libpejni.so` (PE-loader probe, app jniLibs, arm64-only) |
 | 61920 | `assets/bin/sh` (arm64-v8a, SDK committed) |
 | 65308 | `assets/bin/armeabi-v7a/sh` |
 | 60508 | `assets/bin/x86/sh` |
@@ -131,7 +132,7 @@ readelf -h app/src/main/assets/bin/sh
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 9 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 5x sh (61920/61920/65308/60508/65344)
+# 10 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 1x libpejni.so (8752) + 5x sh (61920/61920/65308/60508/65344)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl
