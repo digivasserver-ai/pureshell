@@ -36,18 +36,36 @@ trap '' 36
 #     The expectation moved WITH the behavior (fa5b20d lesson: table and
 #     artifact move together): it now encodes the exact stderr+stdout merged
 #     message + RC=2, and two sibling cases cover double-quote and backtick.
-#     Case count 30 -> 32. Known edge NOT in scope (batch 3 candidate): an
-#     unterminated quote nested inside $(...) — the outer tokenizer's paren
-#     matcher IS quote-aware, so the unclosed quote hides the closing paren;
-#     the construct is never executed and expand_word emits the quote-stripped
-#     raw text with status 0. Verified 2026-12-19: `echo $(echo 'oops)` ->
-#     stdout "$(echo oops)", RC=0 (dash: stderr syntax error, RC=2, nothing
-#     executed). stdout+status diverge from dash there; top-level quotes do not.
+#     Case count 30 -> 32.
+#  4c. batch 3 (2026-12-19) FIXED the known edge 4b had deferred: an
+#     unterminated top-level $(...) — whether the paren is genuinely unclosed
+#     or a quote inside the span swallowed it — is now a loud syntax error
+#     (rc 2, statement not executed). find_matching_paren reports EOF-inside-
+#     quote so the error attributes the ROOT CAUSE as dash does: a swallowed
+#     quote blames the quote ("unterminated single quote"), a bare unclosed
+#     paren blames the substitution ("unterminated command substitution"; the
+#     $(( arithmetic variant shares that message — dash words it differently,
+#     "Missing '))'", behaviour matches). Verified 2026-12-19: `echo $(echo
+#     'oops)` and `echo $(echo hi` both -> message + RC=2, nothing executed
+#     (dash: rc 2, nothing executed). TWO sub-variants of `$(` inside a double-
+#     quoted word exist, and they split: (a) an UNTERMINATED dq word
+#     (`echo "$(echo 'oops)`, no closing quote) is covered by batch 2 (tokenizer
+#     dq branch -> EOF -> loud error, RC=2, VERIFIED); (b) a CLOSED dq word
+#     wrapping the unterminated cmdsub (`echo "$(echo 'oops)"`) DIVERGES: PS
+#     expand_word's -1 fallback emits the raw text + RC=0, dash errors rc 2 and
+#     executes nothing (both verified 2026-12-19 on the exact strings). Variant
+#     (b) is the batch-4 candidate (fix needs the tokenizer to descend into the
+#     dq word's cmdsub span, or an expand_word error channel). RECORD OF ERROR:
+#     the first draft of this note claimed (b) was "already equivalent" — that
+#     claim was tested against (a)'s input while quoting (b)'s; the on-device
+#     suite caught it (14/15). Corrected before commit; variant (b) is NOT a
+#     harness case. Two cases added: case count 32 -> 34.
 #  5. Failure reports dump the FULL od -An -c of expected and got (previously
 #     head -1 truncated long outputs, hiding exactly the evidence #4 needed).
 #
-# Case count: 32 (25 batch-0 + 5 batch-1 signal-trap + 2 batch-2 quote cases;
-# the batch-0 syntax-error case was re-encoded in batch 2 — see note 4b).
+# Case count: 34 (25 batch-0 + 5 batch-1 signal-trap + 2 batch-2 quote +
+# 2 batch-3 command-substitution cases; the batch-0 syntax-error case was
+# re-encoded in batch 2 — see notes 4b/4c).
 # Gate note: tools/verify_measurements.sh counts the
 # run.py case table (18 cases, floor >= 18) — this file is not gate-counted.
 SHELL_BIN="${1:-/system/bin/sh}"
@@ -132,6 +150,8 @@ check "backtick"        "echo \`echo inner\`"       "inner"
 check "syntax-error"    "echo 'unterminated"        "pureshell: syntax error: unterminated single quote"     2
 check "syntax-error-dq" 'echo "unterminated'        "pureshell: syntax error: unterminated double quote"     2
 check "syntax-error-bq" 'echo `unterminated'        "pureshell: syntax error: unterminated backtick quote"   2
+check "cmdsub-nested-quote"  "echo \$(echo 'oops)"  "pureshell: syntax error: unterminated single quote"          2
+check "cmdsub-unclosed-paren" "echo \$(echo hi"     "pureshell: syntax error: unterminated command substitution"  2
 check "empty-line"      ""                          ""
 
 # signal traps (batch 1, 2026-12-19): deferred execution at statement

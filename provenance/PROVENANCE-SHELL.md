@@ -24,6 +24,59 @@
   state. The batch-1 record below says on-device NOT performed: true at commit time; this bullet
   closes the gap post-commit. On-device coverage is the trap semantics only; the host suites remain
   the full evidence (conformance 29/30, differential 26/26).
+- Rebuild record (2026-12-19) - batch 3 unterminated command-substitution fix, hashes for the audit trail:
+  Fix: an unterminated top-level $(...) - whether the paren is genuinely unclosed or a quote
+  inside the span swallowed it - is now a loud syntax error (stderr + status 2 + statement not
+  executed). Mechanism: find_matching_paren() gained an eof_q out-param (EOF-inside-quote
+  reports the quote char), so the tokenizer's cmdsub branch attributes the ROOT CAUSE as dash
+  does: a swallowed quote -> "unterminated single/double/backtick quote"; a bare unclosed paren
+  (or the $(( variant - dash words that one "Missing '))'", behaviour matches) ->
+  "unterminated command substitution". syntax_unterminated_quote() renamed syntax_unterminated().
+  Two sub-variants of $( -inside-double-quotes split (verified on the exact strings
+  2026-12-19): (a) an UNTERMINATED dq word (echo "$(echo 'oops) , no closing quote) is
+  covered by batch 2 (tokenizer dq branch, loud RC=2); (b) a CLOSED dq word wrapping the
+  unterminated cmdsub (echo "$(echo 'oops)") DIVERGES: expand_word's -1 fallback emits the
+  raw text + RC=0, dash errors rc 2 and executes nothing. Variant (b) is the batch-4
+  candidate (needs the tokenizer to descend into the dq word's cmdsub span, or an
+  expand_word error channel). RECORD OF ERROR: an earlier draft of this record claimed (b)
+  was "already equivalent" - that claim had been tested against (a)'s input while quoting
+  (b)'s; the on-device suite (16-case draft, encoding (b)'s exact input) caught it at
+  14/15, and the case was removed from the suite rather than re-encoded (a pinned
+  divergence inside a PASS/FAIL suite reads as conformance). Corrected before commit.
+  Reference parity verified before coding: dash 0.5.13.6 - "end of file unexpected (expecting
+  \")\")" for the unclosed paren, "Missing '))'" for the arithmetic variant, "Unterminated
+  quoted string" for the swallowed-quote case; all rc 2, nothing executed.
+  Fingerprint proof (pre-batch-3 -> batch-2, arm64 spot-check): the shell.c at commit d847968
+  (2541 lines / 91,187 bytes - shell.c untouched by the batch-3 PE line) rebuilt with the same
+  fingerprinted toolchain reproduces the committed batch-2 arm64 binary byte-identically
+  (441cf907... on both sides, cmp clean). Toolchain identity re-confirmed for this batch; the
+  full four-ABI proof stands from batch 2 (same toolchain, same flags).
+  Batch-3 binaries (source now **2563 lines / 92,534 bytes**), same fingerprinted toolchain
+  (wrapper clang 21.1.8 via the NDK r29 path, LLD 21.1.8, sysroot 29.0.14206865, target android23,
+  -O2 -ffile-prefix-map=<root>=. -fmacro-prefix-map=<root>=. -Wl,--build-id=none):
+  arm64-v8a/sh sha256 `5178c6e8773e8dff0bab4d8d32bad5dbcb55e4aeb36900345b6845d563ade26c` (62,328 B, entry 0x3200) ·
+  armeabi-v7a/sh `cf017ba5b2f4e31e16f3161e2e45b373b25c5c1422f3eba8b8d0e1fb6685e6ac` (65,516 B) ·
+  x86/sh `bd26e0d57f461dc81001c66c780376f72e42d92b7d99e4eaec742c693c9968c6` (60,576 B) ·
+  x86_64/sh `eaea37c8ee73758d8c1ff49f73a783e2d49e54a2478ab65849293db46cef0aae` (65,744 B) ·
+  assets/bin/sh = the arm64 hash (canonical copy).
+  Size deltas vs batch-2: arm64 +408 · armv7 +208 · x86 +68 · x86_64 +400 bytes.
+  libptyjni.so: unchanged (byte-identical rebuild - the same four hashes as batch 2).
+  Functional evidence: host-compiled conformance 34/34 (32 -> 34: cmdsub-nested-quote +
+  cmdsub-unclosed-paren); differential vs dash 29/29 MATCH (both new cases).
+  On-device execution (2026-12-19, r12s / SM-S721B, Android 17): the committed
+  arm64 batch-3 binary (sha256 5178c6e8... verified ON-DEVICE before running) ran
+  a 15-case draft suite under /system/bin/sh: 14/15 - the single FAIL was the
+  suite's cmdsub-dq-inner case exposing the verification error recorded above
+  (variant-(b) divergence, identical on the host build, NOT a shell regression).
+  The case was removed (not re-encoded); the corrected 14-case suite re-ran
+  14/14 PASS: batch-2 quote trio + status-continuation, cmdsub nested-quote +
+  unclosed-paren errors, cmdsub ok + nested-ok regressions, INT-trap +
+  KILL-rejection regressions, -c status propagation. Probe files removed in the
+  same invocation - cleanup verified (no residue). The app was reinstalled
+  (pm install -r) so the installed build carries the batch-3 shell + the batch-3
+  PE probe surface; version unchanged (12/1.4.0-float).
+  Debug APK rebuilt from these binaries in the same commit (inventory 60576/62328/62328/65516/
+  65744); the hosted release APK is untouched (owner-gated, as in batches 1/2).
 - Rebuild record (2026-12-19) - batch 2 unterminated-quote syntax error, hashes for the audit trail:
   Fix: input ending inside ' " or ` is now a POSIX-style syntax error -
   `pureshell: syntax error: unterminated <single|double|backtick> quote` on stderr,

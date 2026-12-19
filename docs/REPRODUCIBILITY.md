@@ -17,7 +17,7 @@ The distinction it exists to keep:
 |---|---|
 | Binary provenance (toolchain + hashes) | Documented (VERIFIED in PROVENANCE-SHELL.md) |
 | Four-ABI integrity hashes | Recorded |
-| Host conformance harness | run.sh 32/32 + run.py 18/18 + differential 27/27 (2026-12-19, batch 2) |
+| Host conformance harness | run.sh 34/34 + run.py 18/18 + differential 29/29 (2026-12-19, batch 3) |
 | Reproducible builds | ESTABLISHED for the bundled shell (all four ABIs) and libptyjni.so (all four): rebuilding from the recorded inputs reproduces the recorded hashes byte-identically on this host, zero differences (2026-12-19, batch-2 fingerprint proof; same author, same machine). The APK as a whole is NOT claimed. |
 | Independent rebuild verification | NOT done (third-party rebuild outstanding - the one Phase-2 step this lab cannot perform on itself) |
 
@@ -52,7 +52,13 @@ Progress (2026-12-19, batches 0+2): the original seven mismatches were all
 investigated - six were harness artifacts (corrected in batch 0, baseline
 preserved in conformance/BASELINE-20261219.txt) and one was a genuine shell
 defect (unterminated quote at EOF executing instead of failing; fixed in
-batch 2). Harness now 32 cases at 32/32; differential vs dash 27/27.
+batch 2). Batch 3 closed the deferred nested-$(...) edge (unterminated
+command substitution now fails loudly with root-cause attribution. Two
+$(-inside-double-quotes sub-variants split: the unterminated-dq one is
+covered by batch 2; the closed-dq-wrapping variant diverges and is the
+batch-4 candidate (the on-device suite caught a wrong-input verification
+claim before commit - recorded in run.sh note 4c).
+Harness now 34 cases at 34/34; differential vs dash 29/29.
 Intentional divergences documented where they exist (e.g. trap `$?`
 restoration follows the bash convention, not dash - PROVENANCE-SHELL.md
 batch-1 record; the nested `$(...)` quote edge - run.sh note 4b).

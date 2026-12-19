@@ -44,11 +44,11 @@ All claims are verifiable in the current checkout:
 ```bash
 # Verify shell.c source
 wc -l -c app/src/main/c/shell.c
-# 2541 lines / 91,187 bytes
+# 2563 lines / 92,534 bytes
 
 # Verify binary
 wc -c app/src/main/assets/bin/sh
-# 61,920 bytes
+# 62,328 bytes
 
 # Verify ELF
 readelf -h app/src/main/assets/bin/sh

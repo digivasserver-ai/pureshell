@@ -122,15 +122,21 @@ static void unsupported(const char *what, const char *detail) {
     g_last_status = 2;
 }
 
-/* Unterminated quote at EOF (batch 2, 2026-12-19): a POSIX syntax error.
- * Fail loudly like `unsupported': stderr + status 2, and the statement is
- * NOT executed. Reference parity verified the same day: dash 0.5.13.6 and
- * bash both print an stderr message and exit 2 without executing. The
- * tokenizer reports the quote character through its uq out-parameter;
- * execute_line()/run_statement() turn it into this error. */
-static void syntax_unterminated_quote(int q) {
-    const char *what = (q == '\'') ? "single" : (q == '"') ? "double" : "backtick";
-    fprintf(stderr, "pureshell: syntax error: unterminated %s quote\n", what);
+/* Unterminated construct at EOF: quotes (batch 2, 2026-12-19) and command
+ * substitutions (batch 3, same day). A POSIX syntax error — fail loudly like
+ * `unsupported': stderr + status 2, and the statement is NOT executed.
+ * Reference parity verified the same day: dash 0.5.13.6 and bash both print
+ * an stderr message and exit 2 without executing (dash attributes a quote
+ * that swallowed a cmdsub paren to the quote; eofq carries that through).
+ * The tokenizer reports the char through its uq out-parameter: ' " ` for a
+ * quote span, '(' for an unclosed substitution. */
+static void syntax_unterminated(int q) {
+    if (q == '(') {
+        fprintf(stderr, "pureshell: syntax error: unterminated command substitution\n");
+    } else {
+        const char *what = (q == '\'') ? "single" : (q == '"') ? "double" : "backtick";
+        fprintf(stderr, "pureshell: syntax error: unterminated %s quote\n", what);
+    }
     g_last_status = 2;
 }
 
@@ -293,7 +299,11 @@ static char *capture_command(const char *cmd) {
 /* Find matching close for a $-expansion starting at s[i]=='$'.
  * mode 1: $(...) depth1; mode 2: $((...)) depth2. Returns index of the
  * first closing paren of the outermost pair, or -1. */
-static int find_matching_paren(const char *s, int i, int mode) {
+/* eof_q (out, may be NULL): if the scan ends at EOF INSIDE a quoted span,
+ * that quote char is reported — batch 3, so a command substitution whose
+ * paren was swallowed by an unterminated quote can attribute the root
+ * cause (as dash does) instead of blaming the paren. */
+static int find_matching_paren(const char *s, int i, int mode, char *eof_q) {
     int depth = (mode == 2) ? 2 : 1;
     int j = i + (mode == 2 ? 3 : 2);
     while (s[j]) {
@@ -302,7 +312,7 @@ static int find_matching_paren(const char *s, int i, int mode) {
         if (c == '\'') {
             j++;
             while (s[j] && s[j] != '\'') j++;
-            if (s[j]) j++;
+            if (s[j]) j++; else if (eof_q) *eof_q = '\'';
             continue;
         }
         if (c == '"') {
@@ -311,7 +321,7 @@ static int find_matching_paren(const char *s, int i, int mode) {
                 if (s[j] == '\\' && s[j + 1]) j++;
                 j++;
             }
-            if (s[j]) j++;
+            if (s[j]) j++; else if (eof_q) *eof_q = '"';
             continue;
         }
         if (c == '`') {
@@ -320,7 +330,7 @@ static int find_matching_paren(const char *s, int i, int mode) {
                 if (s[j] == '\\' && s[j + 1]) j++;
                 j++;
             }
-            if (s[j]) j++;
+            if (s[j]) j++; else if (eof_q) *eof_q = '`';
             continue;
         }
         if (c == '(') depth++;
@@ -391,7 +401,7 @@ static void append_dollar(StrBuf *out, const char *s, int *pi) {
     int i = *pi;
     char next = s[i + 1];
     if (next == '(' && s[i + 2] == '(') {
-        int close = find_matching_paren(s, i, 2);
+        int close = find_matching_paren(s, i, 2, NULL);
         if (close < 0) { sb_putc(out, '$'); *pi = i + 1; return; }
         char *expr = xstrdup_range(s + i + 3, (size_t)(close - 1 - (i + 3)));
         char num[32];
@@ -402,7 +412,7 @@ static void append_dollar(StrBuf *out, const char *s, int *pi) {
         return;
     }
     if (next == '(') {
-        int close = find_matching_paren(s, i, 1);
+        int close = find_matching_paren(s, i, 1, NULL);
         if (close < 0) { sb_putc(out, '$'); *pi = i + 1; return; }
         char *inner = xstrdup_range(s + i + 2, (size_t)(close - (i + 2)));
         char *captured = capture_command(inner);
@@ -608,11 +618,12 @@ static char *heredoc_body(const char *s, int body_start, const char *delim, int 
 }
 
 /* uq (out, may be NULL): set to the quote character (\' " or `) when the
- * input ends inside a quoted span (batch 2, 2026-12-19). The quote scans
- * stop at NUL, so the word/outer loops then drain to EOF naturally and the
- * partial token set is returned — callers that EXECUTE must treat uq != 0
- * as a syntax error (execute_line/run_statement do; collect_statement, which
- * only asks the balance question, ignores it). */
+ * input ends inside a quoted span (batch 2, 2026-12-19), or to '(' for an
+ * unterminated command substitution (batch 3). The quote/scan loops stop at
+ * NUL, so the word/outer loops then drain to EOF naturally and the partial
+ * token set is returned — callers that EXECUTE must treat uq != 0 as a
+ * syntax error (execute_line/run_statement do; collect_statement, which only
+ * asks the balance question, ignores it). */
 static TokenVec tokenize(const char *s, int *uq) {
     TokenVec tv = {0};
     int i = 0;
@@ -725,8 +736,19 @@ static TokenVec tokenize(const char *s, int *uq) {
             }
             if (ch == '$' && s[i + 1] == '(') {
                 int mode = (s[i + 2] == '(') ? 2 : 1;
-                int close = find_matching_paren(s, i, mode);
-                int stop = (close < 0) ? (int)strlen(s) : close + 1;
+                char eofq = 0;
+                int close = find_matching_paren(s, i, mode, &eofq);
+                if (close < 0) {
+                    /* batch 3: unterminated command substitution — EOF before the
+                     * matching paren. Either the paren is genuinely unclosed, or a
+                     * quote inside the span swallowed it (eofq names that quote so
+                     * the error attributes the root cause, as dash does). Loud
+                     * syntax error; the statement does not execute. */
+                    if (uq) *uq = eofq ? eofq : '(';
+                    while (s[i]) sb_putc(&word, s[i++]);
+                    continue;
+                }
+                int stop = close + 1;
                 while (i < stop) sb_putc(&word, s[i++]);
                 continue;
             }
@@ -1966,9 +1988,9 @@ static int strip_negation(Pipeline *p) {
 static int execute_line(const char *line) {
     int uq = 0;
     TokenVec tv = tokenize(line, &uq);
-    if (uq) {  /* batch 2: unterminated quote — nothing on this line executes */
+    if (uq) {  /* batch 2/3: unterminated quote or substitution — nothing executes */
         free_tokens(&tv);
-        syntax_unterminated_quote(uq);
+        syntax_unterminated(uq);
         return 2;
     }
     if (tv.n == 0) {
@@ -2283,7 +2305,7 @@ static int run_statement(const char *text) {
     int uq = 0;
     TokenVec tv = tokenize(text, &uq);
     int rc;
-    if (uq) { free_tokens(&tv); syntax_unterminated_quote(uq); return 2; }  /* batch 2 */
+    if (uq) { free_tokens(&tv); syntax_unterminated(uq); return 2; }  /* batch 2/3 */
     if (tv.n == 0) { free_tokens(&tv); return g_last_status; }
     /* Compound after ';' (e.g. `i=0; while ...`): execute the prefix as an
      * ordinary line, then recurse on the suffix starting at the compound.

@@ -108,8 +108,8 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 
 | Artifact | Command | Expected |
 |----------|---------|----------|
-| Source | `wc -l -c shell.c` | 2541 / 91187 |
-| Binary (SDK committed) | `wc -c pureshell-sdk/src/main/assets/bin/sh` | 61920 |
+| Source | `wc -l -c shell.c` | 2563 / 92534 |
+| Binary (SDK committed) | `wc -c pureshell-sdk/src/main/assets/bin/sh` | 62328 |
 | ELF | `readelf -h` | ELF64 AArch64 PIE |
 | APK | `unzip -l` | 10 native artifacts (4 ABI `libptyjni.so` + 1 `libpejni.so` + 5 `sh`) |
 | GPL | `grep -ci gpl` | 0 |
@@ -130,20 +130,20 @@ Auth: `Authorization: Bearer <token>` or `?token=` query
 ```bash
 # Source
 wc -l -c app/src/main/c/shell.c
-# 2541 91187
+# 2563 92534
 
 # Binary
 wc -c app/src/main/assets/bin/sh
-# 61920
+# 62328
 
 # ELF
 readelf -h app/src/main/assets/bin/sh
-# Class: ELF64, Machine: AArch64, Type: DYN, Entry: 0x3198
+# Class: ELF64, Machine: AArch64, Type: DYN, Entry: 0x3200
 # Interpreter: /system/bin/linker64
 
 # APK
 unzip -l app-debug.apk | grep -E '\.so$|bin/sh'
-# 10 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 1x libpejni.so (8752) + 5x sh (61920/61920/65308/60508/65344)
+# 10 native artifacts: 4x libptyjni.so (12208/10456/9500/11512) + 1x libpejni.so (8752) + 5x sh (62328/62328/65516/60576/65744)
 
 # GPL check
 unzip -l app-debug.apk | grep -ci gpl
