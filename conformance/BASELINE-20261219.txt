@@ -1,0 +1,55 @@
+# Conformance baseline + batch-0 corrected result (2026-12-19)
+
+Batch 0 changed the HARNESS ONLY (conformance/run.sh). shell.c untouched:
+tools/verify_measurements.sh rc=0 with arm64 sh sha256 matching the fef9669
+provenance record (8857e7a0...91744), proving no binary drift.
+
+Both runs used the same fresh host compile of the same source:
+  cc -O2 -o /tmp/ps_host_shell app/src/main/c/shell.c
+  bash conformance/run.sh /tmp/ps_host_shell <label>
+
+## Baseline — ORIGINAL harness (18/25), preserved for comparison
+Reproduce: git show HEAD~1:conformance/run.sh > /tmp/run.sh.orig && bash /tmp/run.sh /tmp/ps_host_shell baseline
+```
+== baseline-capture (/tmp/ps_host_shell) ==
+PASS=18 FAIL=7 TOTAL=25
+Failures:
+  true: expected=  \n   R   C   =   0 got=   R   C   =   0
+  false-rc: expected=  \n   R   C   =   0 got=   R   C   =   1  \n   R   C   =   0
+  exit-code: expected=  \n   R   C   =   0 got=
+  and-fail: expected=  \n   R   C   =   0 got=   R   C   =   1
+  or-success: expected=  \n   R   C   =   0 got=   R   C   =   0
+  syntax-error: expected=  \n   R   C   =   0 got=   u   n   t   e   r   m   i   n   a   t   e   d  \n   R   C   =
+  empty-line: expected=  \n   R   C   =   0 got=   R   C   =   0
+SCORE=18/25
+```
+
+## Corrected — batch-0 harness (24/25)
+```
+== corrected-batch0 (/tmp/ps_host_shell) ==
+PASS=24 FAIL=1 TOTAL=25
+Failures:
+  syntax-error: expected=   R   C   =   2| got=   u   n   t   e   r   m   i   n   a   t   e   d  \n   R   C   =|   0|
+SCORE=24/25
+```
+
+## The one red case is a GENUINE shell defect (investigated live, not a harness artifact)
+Input: echo 'unterminated   (unclosed single quote at EOF)
+  PureShell (host compile): stdout='unterminated\n'  stderr=''  rc=0
+    -> silently completes the quote at EOF and EXECUTES the command
+  dash control:             stdout=''  stderr='dash: 2: Syntax error: Unterminated quoted string'  rc=2
+    -> POSIX-correct: errors, executes nothing
+The harness now encodes the dash convention (expected rc=2, no execution) so
+the failure line documents the defect. Case stays RED until shell.c quote
+handling is fixed — deferred by owner constraint (batch 0 = harness only,
+'do not modify shell behaviour merely to satisfy incorrect test expectations').
+
+## Harness fixes applied (detail in run.sh header)
+1. phantom-newline expectation building (empty vs newline-ending vs normal)
+2. per-case expected exit status (4th arg; false-rc/and-fail expect 1)
+3. exit-code redesign: process-status mode, no marker dependency (5th arg)
+4. syntax-error expectation encodes POSIX convention + defect documentation
+5. full od dumps in failure reports (head -1 truncation hid evidence)
+Self-inflicted regression caught by the verification run and fixed before commit:
+first corrected run scored 23/25 — echo-empty broke because the trailing-newline
+comparison tested against '' instead of a literal newline (NL=$'\n' fix).

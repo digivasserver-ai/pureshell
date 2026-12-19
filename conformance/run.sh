@@ -2,55 +2,102 @@
 trap '' 36
 # Conformance harness for PureShell's bundled shell vs /system/bin/sh (mksh).
 # Usage: run.sh <shell-binary> [label]
-# Each case is a single command line fed to the shell on stdin; stdout+stderr is
-# compared to the expected string. Exit code is captured via a trailing marker.
+# Each case: one or more command lines fed to the shell on stdin; stdout+stderr is
+# compared to the expected output, followed by an "RC=<n>" marker line showing $?.
+#
+# 2026-12-19 harness correction (batch 0) — measurement trustworthiness only;
+# NO shell behaviour was changed. Baseline (original harness, 18/25) preserved in
+# conformance/BASELINE-20261219.txt and in git history (parent of this revision):
+#
+#  1. Phantom newline: expected="" previously built "\nRC=0", which zero-output
+#     commands can never match (they produce "RC=0"). Expectation building is now
+#     explicit: empty expected -> "RC=<n>"; expected ending in \n keeps it and adds
+#     no separator; otherwise exactly one \n before the marker. "echo-empty" now
+#     carries an explicit $'\n' expected — it passed under the old scheme only
+#     because echo's own newline filled the phantom slot.
+#  2. Exit-status expectations: the marker RC was hard-coded 0. Each case may now
+#     carry its expected RC (4th arg, default 0): false-rc and and-fail expect 1.
+#  3. exit-code redesign: `exit 3` ends the shell before any marker can run, so
+#     the marker model cannot measure it. Mode "exit" (5th arg) feeds the input
+#     with NO marker and compares the process exit status directly.
+#  4. syntax-error: investigated live 2026-12-19 — GENUINE shell defect, not a
+#     harness artifact. PureShell on `echo 'unterminated` prints "unterminated"
+#     to stdout and exits 0 with empty stderr: it silently completes the
+#     unterminated quote at EOF and EXECUTES. The dash control errors on stderr
+#     with rc 2 and executes nothing. The expectation now encodes the POSIX
+#     convention (dash/bash: rc 2, command not executed) so the failure line
+#     documents the defect. This case stays RED until shell.c quote handling is
+#     fixed — deferred by design; batch 0 changes the harness only.
+#  5. Failure reports dump the FULL od -An -c of expected and got (previously
+#     head -1 truncated long outputs, hiding exactly the evidence #4 needed).
+#
+# Case count: 25 (unchanged). Gate note: tools/verify_measurements.sh counts the
+# run.py case table (18 cases, floor >= 18) — this file is not gate-counted.
 SHELL_BIN="${1:-/system/bin/sh}"
 LABEL="${2:-$(basename "$SHELL_BIN")}"
 TMP="${TMPDIR:-/tmp}"
 WORK=$(mktemp -d "$TMP/pureshell-conf.XXXXXX")
 cd "$WORK" || exit 99
 
+NL=$'\n'   # literal newline, for the trailing-newline comparison in check()
+
 pass=0; fail=0
 declare -a failures
 
 check() {
-  local name="$1" input="$2" expected="$3"
-  # Run shell non-interactively: feed input, then echo a marker showing $?
-  local out rc
+  local name="$1" input="$2" expected="$3" exp_rc="${4:-0}" mode="${5:-marker}"
+  local out expect_full
+  if [ "$mode" = "exit" ]; then
+    # no marker: the process exit status IS the measurement
+    out=$("$SHELL_BIN" 2>&1 <<< "$input")
+    local rc=$?
+    if [ "$rc" = "$exp_rc" ]; then
+      pass=$((pass+1))
+    else
+      fail=$((fail+1))
+      failures+=("$name: expected process rc=$exp_rc got rc=$rc output=$(printf %s "$out" | od -An -c | tr '\n' '|')")
+    fi
+    return
+  fi
+  # marker mode: RC travels in-band via the marker line
   out=$("$SHELL_BIN" 2>&1 <<EOF
 $input
 echo "RC=\$?"
 EOF
 )
-  rc=$?
-  # out contains the command output plus the RC= line; compare whole output
-  local expect_full="${expected}
-RC=0"
+  if [ -z "$expected" ]; then
+    expect_full="RC=$exp_rc"
+  elif [ "${expected: -1}" = "$NL" ]; then
+    expect_full="${expected}RC=$exp_rc"
+  else
+    expect_full="${expected}
+RC=$exp_rc"
+  fi
   if [ "$out" = "$expect_full" ]; then
     pass=$((pass+1))
   else
     fail=$((fail+1))
-    failures+=("$name: expected=$(printf %s "$expect_full" | od -An -c | head -1) got=$(printf %s "$out" | od -An -c | head -1)")
+    failures+=("$name: expected=$(printf %s "$expect_full" | od -An -c | tr '\n' '|') got=$(printf %s "$out" | od -An -c | tr '\n' '|')")
   fi
 }
 
 check "echo-basic"      "echo hello"                "hello"
-check "echo-empty"      "echo"                      ""
+check "echo-empty"      "echo"                      $'\n'
 check "echo-args"       "echo a b c"                "a b c"
 check "echo-quote"      "echo 'a b' c"              "a b c"
 check "echo-dquote"     'echo "a b" c'              "a b c"
 check "true"            "true"                      ""
 check "false-rc"        "false
-echo \"RC=\$?\""        ""
+echo \"RC=\$?\""        "RC=1"
 check "pwd-builtin"     "pwd"                       "$PWD"
 check "cd-root-pwd"     "cd /; pwd"                 "/"
-check "exit-code"       "exit 3"                    ""
+check "exit-code"       "exit 3"                    ""     3    exit
 check "var-assign"      "X=42; echo \$X"            "42"
 check "var-empty"       "echo \"[\$UNSET_VAR_XYZ]\"" "[]"
 check "semicolon"       "echo one; echo two"        "one
 two"
 check "and-success"     "true && echo yes"          "yes"
-check "and-fail"        "false && echo no"          ""
+check "and-fail"        "false && echo no"          ""     1
 check "or-success"      "true || echo no"           ""
 check "or-fail"         "false || echo yes"         "yes"
 check "pipe-echo"       "echo abc | cat"            "abc"
@@ -61,8 +108,10 @@ check "arith-basic"     "echo \$((2+3))"            "5"
 check "cmdsub"          "echo \$(echo inner)"       "inner"
 check "backtick"        "echo \`echo inner\`"       "inner"
 
-# syntax / error cases (expected output may vary by shell; we only check they don't crash the harness)
-check "syntax-error"    "echo 'unterminated"        ""
+# syntax / error cases. syntax-error encodes the POSIX convention (dash control:
+# rc 2, stderr syntax error, nothing executed); it stays RED while shell.c
+# silently completes unterminated quotes at EOF (genuine defect, see header #4).
+check "syntax-error"    "echo 'unterminated"        ""     2
 check "empty-line"      ""                          ""
 
 printf '%s\n' "== $LABEL ($SHELL_BIN) =="
