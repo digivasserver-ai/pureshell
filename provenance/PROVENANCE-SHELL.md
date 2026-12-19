@@ -14,6 +14,17 @@
   shows ELF64 aarch64 PIE, and it contains no BusyBox/mksh/dash strings.
 - Post-rc3 patch (2026-12-13): child processes now reset SIGINT/SIGQUIT to `SIG_DFL` before `execvp` (ignored dispositions survive exec, so external commands previously inherited SIGINT-ignore and could not be interrupted). The on-screen Ctrl latch/Ctrl-C button was added in `TerminalView`/`MainActivity`. Measurements above reflect the patched source/binary; the `v1.2.0-rc3` tag still points at the pre-patch state. The later header-wording correction changed source bytes (4,841 → 4,897) without changing the compiled binary (10,256 bytes, comments are not emitted); the Ctrl-D reader then grew source to 8,034 bytes and the binary to 11,144 bytes; and the 2026-12-13 parser rewrite (quoting, expansion, arithmetic, command substitution, sequencing, pipelines, redirection) grew source to 30,084 bytes / 929 lines and the binary to 25,216 bytes, passing the 18-case conformance harness 18/18 (host-compiled); a follow-up added kernel/process tooling builtins (uname, ps via /proc, kill, sysctl), taking source to 62,453 bytes / 1173 lines and the binary to 32,136 bytes. Current measurements above are after all steps.
 - Kernel-tooling milestone (2026-12-13, commit `a14e0fe4db1c8cf17e8267d004d818ac89b5949a`): added `uname`/`ps` (via `/proc`)/`kill`/`sysctl` builtins; `shell.c` **1,173 lines / 62,453 bytes**; arm64 `assets/bin/sh` **32,136 bytes**, entry **0x1d20**. Verified: host harness still 18/18; on-device `uname` → Linux / `6.1.162-android14-11` / `aarch64`, `ps` lists kernel threads, `sysctl -n net.ipv4.ip_forward` → `0`. `kernel.*` sysctl keys are SELinux-denied on this build and the builtin surfaces that error — it never fabricates a fallback value. Gate assertions for builtin presence, no-hardcoded-kernel-keys, and harness-count floor live in `tools/verify_measurements.sh`.
+- Rebuild record (2026-12-18) - hashes for the audit trail, functional evidence beside them:
+  toolchain `clang 21.1.8` (aarch64 native) + `LLD 21.1.8` + NDK r29 sysroot `29.0.14206865`,
+  target `android23`, `-O2 -fPIE -pie`.
+  arm64-v8a/sh sha256 `8857e7a01371af0d1fddd98fc9dae2c9f4edaf5e435dab523bc0c8ea8ab91744` (59,176 B, entry 0x2f48) ·
+  armeabi-v7a/sh `03cc8fd9f488b50ebf67697223e5adacf5cc5f06e0f3e267ddd143f74e0e1701` (61,780 B) ·
+  x86/sh `adca9e50b84bc3b5a80c74e96013ae8dec59e9ea2483aef443fd3768efb1bba8` (57,748 B) ·
+  x86_64/sh `caa36c9f9617bac8dfa733da58f3dfc98d175eee84c51375670296d5b1b66db3` (62,376 B) ·
+  assets/bin/sh = the arm64 hash (canonical copy).
+  Functional evidence: host conformance 18/25 identical to the pre-change baseline; on-device
+  `test`, `[`, `true`, `eval`, `shift` exercised through the app's own extracted shell.
+  These hashes pin WHAT shipped; they do not make the build reproducible.
 - Rebuild (2026-12-18): source is now **2381 lines / 84,011 bytes** after the capability builtins (test/[, read, shift, true, false, wait, exec, eval, export); committed SDK binaries rebuilt with the NDK r29 sysroot and the native aarch64 clang 21 (the pinned clang 22 host toolchain cannot execute on an aarch64 machine), arm64 `assets/bin/sh` = **59,176 bytes, entry 0x2f48**. Not bit-reproducible against the 2026-12-14 binaries.
 - Rebuild (2026-12-14): committed SDK binaries rebuilt from the current 2197-line / 77,384-byte source (arm64: 46,776 bytes, entry 0x2810). The milestone numbers above are historical; the measurements at the top of this file are current.
 
