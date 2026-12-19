@@ -10,19 +10,19 @@ description: "Shell as a Capability for Android — Apache-2.0, embeddable, no r
   <p class="subtitle">Apache-2.0 · No Root · No GPL · Embeddable</p>
   
   <div class="badges">
-    <a href="https://github.com/digivasserver-ai/pureshell/releases/tag/v1.2.0-rc4">
-      <img src="https://img.shields.io/badge/version-1.2.0--rc4-blue" alt="Version">
+    <a href="https://github.com/digivasserver-ai/pureshell/releases">
+      <img src="https://img.shields.io/github/v/release/digivasserver-ai/pureshell?include_prereleases&label=Latest%20Release" alt="Latest Release">
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License">
     </a>
-    <a href="https://github.com/digivasserver-ai/pureshell/tree/v1.2.0-rc4">
-      <img src="https://img.shields.io/badge/tag-v1.2.0--rc4-orange" alt="Tag">
+    <a href="https://github.com/digivasserver-ai/pureshell/tags">
+      <img src="https://img.shields.io/github/v/tag/digivasserver-ai/pureshell?label=Tag" alt="Tag">
     </a>
-    <a href="https://github.com/digivasserver-ai/pureshell/actions">
-      <img src="https://img.shields.io/badge/build-passing-brightgreen" alt="Build">
+    <a href="https://github.com/digivasserver-ai/pureshell/actions/workflows/verify.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/digivasserver-ai/pureshell/verify.yml?label=Verification" alt="Verification">
     </a>
-    <a href="PATENT.md">
+    <a href="https://github.com/digivasserver-ai/pureshell/blob/main/docs/patent.md">
       <img src="https://img.shields.io/badge/patent-in_preparation-lightgrey" alt="Patent">
     </a>
   </div>
@@ -43,13 +43,15 @@ PureShell is **not a terminal app**. It's a **shell capability** you embed in yo
 
 **The Problem:** Android apps need shell capabilities (automation, diagnostics, scripting). Termux is the only option — but it's GPLv3, forcing copyleft on your entire app.
 
-**The Solution:** PureShell gives you a **real, auditable shell** with a **local HTTP API** — Apache-2.0 licensed, no root, no proot, no GPL.
+**The Solution:** PureShell gives you a **real, auditable shell** with a **local HTTP API** — Apache-2.0 licensed, no root, no proot, no GPL. Evidence at the point of claim: [provenance](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) · [compliance](compliance.md) · [security](security.md) · [verification status](#verification-status-2026-12-19).
 
 ## Quick Start
 
 ```gradle
 implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
+
+> **Release status:** `1.3.0-rc1` is a **release candidate** — a pre-release. The API may still change before a stable `1.3.0`; treat rc1 as evaluation-grade until then. Supported versions and policy: [SECURITY.md](https://github.com/digivasserver-ai/pureshell/blob/main/SECURITY.md#supported-versions).
 
 ```kotlin
 // One line. PureShell initializes on first use.
@@ -72,7 +74,7 @@ val response = client.get("http://localhost:8795/health",
 | **No Root** | Runs in app sandbox, no proot, no root |
 | **PTY/JNI** | Real PTY, real shell semantics |
 | **Local HTTP API** | Bearer token auth, REST endpoints |
-| **Dual Mode** | Bundled shell (2197 lines) or system `/system/bin/sh` |
+| **Dual Mode** | Bundled Apache-2.0 shell or system `/system/bin/sh` |
 | **Patent Strategy** | Applications in preparation (Digivas Connect), Apache-2.0 §3 grant |
 
 ## Verified Artifacts
@@ -82,9 +84,20 @@ val response = client.get("http://localhost:8795/health",
 | `shell.c` | 2507 lines / 89,241 bytes | `wc -l -c` |
 | `assets/bin/sh` | 61,536 bytes | ELF64 AArch64 PIE |
 | `libptyjni.so` (arm64-v8a) | 12,208 bytes | PTY/JNI bridge |
-| APK (signed release) | 830 KB | `unzip -l` = no GPL |
+| APK (release) | 859 KB | measured 2026-12-19 (858,827 B); `unzip -l` = no GPL |
 
 [View Verification Commands →](getting-started.md#verification)
+
+## Verification status (2026-12-19)
+
+| Evidence | State | Artifact |
+|---|---|---|
+| Shell conformance | 29/30 host harness (sole red = a documented defect, red by design) · differential 26/26 vs dash | [conformance/](https://github.com/digivasserver-ai/pureshell/tree/main/conformance) |
+| On-device | 10/10 trap suite on SM-S721B (Android 17) against the committed arm64 binary | [provenance record](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
+| Build traceability | fingerprint-verified toolchain — pre-batch-1 source reproduces the committed Dec-18 arm64 binary byte-identically. Traceable; reproducibility is NOT claimed | [PROVENANCE-SHELL.md](https://github.com/digivasserver-ai/pureshell/blob/main/provenance/PROVENANCE-SHELL.md) |
+| Measurement gates | docs, binaries, APK inventory, hashes and entry points must agree in the same commit | [verify.yml](https://github.com/digivasserver-ai/pureshell/blob/main/.github/workflows/verify.yml) |
+| Security | threat model, verified controls, named residual risks | [SECURITY.md](https://github.com/digivasserver-ai/pureshell/blob/main/SECURITY.md) · [security.md](security.md) |
+
 
 ## Documentation
 
