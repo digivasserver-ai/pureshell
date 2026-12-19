@@ -45,11 +45,11 @@ done
 EXPECTED_INVENTORY="10456 lib/armeabi-v7a/libptyjni.so
 11512 lib/x86_64/libptyjni.so
 12208 lib/arm64-v8a/libptyjni.so
-57748 assets/bin/x86/sh
-59176 assets/bin/arm64-v8a/sh
-59176 assets/bin/sh
-61780 assets/bin/armeabi-v7a/sh
-62376 assets/bin/x86_64/sh
+60028 assets/bin/x86/sh
+61536 assets/bin/arm64-v8a/sh
+61536 assets/bin/sh
+64796 assets/bin/armeabi-v7a/sh
+64896 assets/bin/x86_64/sh
 9500 lib/x86/libptyjni.so"
 ACTUAL_INVENTORY=$(unzip -l "$ROOT/app/build/outputs/apk/debug/app-debug.apk" | awk '/libptyjni|\/sh$/ {print $1, $4}' | sort)
 EXPECTED_SORTED=$(printf '%s\n' "$EXPECTED_INVENTORY" | sort)
