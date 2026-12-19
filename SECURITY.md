@@ -42,6 +42,23 @@ PureShell's security architecture is documented in [docs/security.md](docs/secur
 | **Token Lifetime** | Per-run: generated fresh (32 bytes) on every server start, previous run's secret invalidated on stop |
 | **Network Exposure** | Loopback-only by default; LAN binding opt-in |
 
+### Command permissions
+
+The bearer token is the **only** grant: there is no per-command authorization tier in the
+documented design. A caller holding a valid token can execute whatever the exposed surface
+allows — for the shell that means running shell commands. That is the capability being
+embedded, not an oversight. Exposure is bounded by the transport (UDS with peer credentials
+per connection — the mechanism behind per-UID rate limiting — or loopback TCP), the rate
+limit (5 req/10 s), the per-run token lifetime, and the app sandbox. Residual risk #1 below
+applies to loopback mode: there, the token is the only barrier.
+
+### Service lifecycle and shutdown
+
+The server is started and stopped programmatically (`ApiServer.start()` / `stop()` on the
+demo surface; the SDK embeds the shell in-process). On stop the transports close and the
+previous run's token is invalidated; every start generates a fresh 256-bit token (per-run
+lifecycle — rotation on restart is covered by integration test in Verified Controls below).
+
 ### Verified Controls
 
 | Control | Verification |

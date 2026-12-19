@@ -27,7 +27,7 @@
 ---
 
 > [!TIP]
-> **PureShell** is not a terminal app — it's a **shell capability** you embed. One Gradle line gives your Android app a real, programmable shell in-process (the demo app additionally shows a loopback HTTP surface — not part of the SDK). No root, no proot, no GPL.
+> **PureShell** is not a terminal app — it's a **shell capability** you embed. One Gradle line gives your Android app a real, programmable shell in-process (the demo app additionally shows a loopback HTTP surface — not part of the SDK). No root, no proot, no GPL. Evidence for every claim: [Verification status](#verification-status-2026-12-19) · [Provenance](provenance/PROVENANCE-SHELL.md) · [Security](SECURITY.md).
 
 ## Visual Demo
 
@@ -42,6 +42,19 @@
 > [!IMPORTANT]
 > The animated demo shows PureShell running on a physical SM-S721B (Android 17). The bundled Apache-2.0 shell executes pipelines, arithmetic, functions, and control flow — all verified on-device.
 
+## Verification status (2026-12-19)
+
+Every claim on this page links to the artifact behind it. These rows are re-established by the repo's own gates on every change — not asserted once:
+
+| Evidence | State | Artifact |
+|---|---|---|
+| License & no-GPL provenance | Apache-2.0; the shell source carries no third-party copyright headers or copied identifiers | [provenance/PROVENANCE-SHELL.md](provenance/PROVENANCE-SHELL.md) · [docs/compliance.md](docs/compliance.md) |
+| Shell conformance | 29/30 host harness (sole red = a documented defect, red by design) · differential 26/26 vs dash | [conformance/](conformance) |
+| On-device | 10/10 trap suite on SM-S721B (Android 17) against the committed arm64 binary (2026-12-19) | provenance record, commit `693bb95` |
+| Build traceability | fingerprint-verified toolchain — pre-batch-1 source reproduces the committed Dec-18 arm64 binary byte-identically (full sha256 + `cmp`). Traceable; reproducibility is NOT claimed | [provenance/PROVENANCE-SHELL.md](provenance/PROVENANCE-SHELL.md) |
+| Measurement gates | docs, binaries, hashes and entry points must agree in the same commit | `tools/verify_measurements.sh` · `tools/verify_reproducible.sh` · CI Verification badge |
+| Security | threat model, verified controls, named residual risks, private reporting | [SECURITY.md](SECURITY.md) · [docs/security.md](docs/security.md) |
+
 ## Why PureShell?
 
 | Need | Current Options | PureShell |
@@ -51,7 +64,7 @@
 | **MDM/remote diagnostics** | Push configs, not scripts | Push scripts, get JSON results |
 | **Dev tools on mobile** | Toy REPLs, no real shell | Real PTY, fork/exec, pipes |
 
-**Root cause:** The only real shell on Android is **Termux — GPLv3**, forcing copyleft on your entire app. PureShell gives you a **real, auditable shell** as an embeddable SDK — Apache-2.0 licensed, no root, no proot, no GPL.
+**Root cause:** The only real shell on Android is **Termux — GPLv3**, forcing copyleft on your entire app. PureShell gives you a **real, auditable shell** as an embeddable SDK — Apache-2.0 licensed, no root, no proot, no GPL. "Auditable" here means artifacts, not adjectives: [provenance](provenance/PROVENANCE-SHELL.md) (no third-party identifiers), [compliance](docs/compliance.md), [conformance + gates](#verification-status-2026-12-19).
 
 ---
 
@@ -68,6 +81,8 @@ repositories {
 }
 implementation "io.github.digivasserver-ai:pureshell:1.3.0-rc1"
 ```
+
+> **Release status:** `1.3.0-rc1` is a **release candidate** — a pre-release. The API may still change before a stable `1.3.0`; treat rc1 as evaluation-grade until then. Supported versions and policy: [SECURITY.md](SECURITY.md#supported-versions).
 
 > **Optional: Scarf gateway** (download analytics)
 > Create a gateway at [scarf.sh](https://scarf.sh) pointing to `https://repo1.maven.org/maven2/io/github/digivasserver-ai/pureshell/`, then use the gateway URL in place of `mavenCentral()`:
